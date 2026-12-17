@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { completedStationCount, newProgress, nextStation, restoreProgress, start, stationProgress, stationTotal, submit, type Action } from "./engine/game";
-import { readCompletedStations, saveCompletedStations } from "./engine/progress-storage";
-import { track } from "./engine/analytics";
+import { clearProgress, readCompletedStations, readProgress, saveCompletedStations, saveProgress } from "./engine/progress-storage";
+import { downloadAnalyticsReport, track } from "./engine/analytics";
+import { emitGameEvent, subscribeHostCommands } from "./engine/host-bridge";
 import { stations } from "./engine/scenario";
 import { Icon } from "./ui/graphics";
-import { Finish, Route, SceneResult, TrainingInfo, type Training } from "./ui/screens";
+import { Finish, Route, SceneResult, StandaloneIntro, TrainingInfo, type Training } from "./ui/screens";
 import { ClubAction, ClubCalendar, ClubHeader, ClubNavigation, ClubStartPoint, Home, type ClubTab } from "./ui/home";
 import { SceneButton } from "./ui/scene-button";
 import { Sheet } from "./ui/sheet";
@@ -17,18 +18,21 @@ import { StationBoard } from "./ui/station-board";
 import { warmStation } from "./ui/station-resources";
 import "./style.css";
 
-type EntryView = ClubTab | "route" | "play" | "finish";
+type EntryView = ClubTab | "intro" | "route" | "play" | "finish";
 type View = EntryView | "training";
 type Overlay = { kind: "exit" } | { kind: "help"; options: HelpOptions } | { kind: "example"; example: Example };
 
+const standalone = /\/game\/?$/.test(window.location.pathname) || new URLSearchParams(window.location.search).get("mode") === "standalone";
+
 function App() {
-  const [session, setSession] = useState(() => restoreProgress(readCompletedStations()));
+  const [session, setSession] = useState(() => readProgress() ?? restoreProgress(readCompletedStations()));
   const savedCount = useRef(completedStationCount(session));
-  const [view, setView] = useState<View>("home");
+  const [view, setView] = useState<View>(standalone ? "intro" : "home");
   const [overlay, setOverlay] = useState<Overlay>();
   const [training, setTraining] = useState<{ target: Training; from: ClubTab }>({ target: "smart-start", from: "home" });
   const [inputMode, setInputMode] = useState(initialInputMode);
   const [soundOn, setSoundOn] = useState(true);
+  const [hostPaused, setHostPaused] = useState(false);
   const preview = useRef<HTMLDivElement>(null);
   const screen = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -50,6 +54,34 @@ function App() {
   useEffect(() => {
     if (view === "start-point") track({ eventType: "first_approach_exposed" });
   }, [view]);
+
+  useEffect(() => {
+    // Merely opening the club home must not create an empty v2 checkpoint:
+    // it would mask a valid legacy completed-station migration.
+    if (view === "route" || view === "play" || view === "finish") saveProgress(session);
+  }, [session, view]);
+
+  useEffect(() => {
+    emitGameEvent("ready", { mode: standalone ? "standalone" : "embedded" });
+    return subscribeHostCommands((command) => {
+      if (command.type === "start") begin();
+      if (command.type === "pause") {
+        setHostPaused(true);
+        emitGameEvent("paused");
+      }
+      if (command.type === "resume") {
+        setHostPaused(false);
+        emitGameEvent("resumed");
+      }
+      if (command.type === "close") closeApproach();
+      if (command.type === "reset") {
+        clearProgress();
+        rememberCompleted(0);
+        setSession(newProgress());
+        setView(standalone ? "intro" : "start-point");
+      }
+    });
+  }, []);
 
   useEffect(() => {
     if (!completing) return;
@@ -97,14 +129,15 @@ function App() {
 
   function home() {
     if (complete) rememberCompleted(0);
+    clearProgress();
     setSession(newProgress());
-    setView("home");
+    setView(standalone ? "intro" : "home");
     screen.current?.scrollTo({ top: 0, behavior: "instant" });
     window.scrollTo({ top: 0, behavior: "instant" });
   }
 
   function begin() {
-    const restored = restoreProgress(savedCount.current);
+    const restored = readProgress() ?? restoreProgress(savedCount.current);
     setSession(restored);
     coach.reset();
     setView(restored.phase === "complete" ? "finish" : "route");
@@ -112,11 +145,11 @@ function App() {
 
   function closeApproach() {
     setOverlay(undefined);
-    setSession(restoreProgress(stationsDone));
     if (view === "route" && session.phase === "ready" && stationsDone === 0) {
       track({ eventType: "first_approach_skipped" });
     }
-    setView("start-point");
+    setView(standalone ? "intro" : "start-point");
+    emitGameEvent("closed", { completedStations: stationsDone });
   }
 
   function returnToRoute() {
@@ -143,6 +176,7 @@ function App() {
       setSession(start(session));
       if (session.stageIndex === 0) track({ eventType: "first_approach_started" });
       track({ eventType: "first_approach_stage_started", stage: station.stage });
+      emitGameEvent("started", { stage: station.stage, stageIndex: session.stageIndex });
     }
     setView("play");
   }
@@ -152,11 +186,20 @@ function App() {
     const result = submit(session, input);
     if (result.accepted) {
       setSession(result.progress);
+      emitGameEvent("progress", {
+        stage: station.stage,
+        stageIndex: result.progress.stageIndex,
+        completedStations: completedStationCount(result.progress),
+        phase: result.progress.phase,
+      });
       const done = completedStationCount(result.progress);
       if (done !== stationsDone) {
         rememberCompleted(done);
         track({ eventType: "first_approach_stage_completed", stage: station.stage });
-        if (result.progress.phase === "complete") track({ eventType: "first_approach_completed" });
+        if (result.progress.phase === "complete") {
+          track({ eventType: "first_approach_completed" });
+          emitGameEvent("completed", { completedStations: stations.length });
+        }
         playFeedback("complete");
       } else if (input.kind === "bench-adjustment") playFeedback("bench");
       if (input.kind === "finish-bench") {
@@ -169,20 +212,23 @@ function App() {
 
   function trainingLink(source: "club" | "finish", target: Training) {
     track({ eventType: "training_cta_clicked", source, training: target });
+    emitGameEvent("request-training", { source, training: target });
   }
 
   function leaveFinish() {
     rememberCompleted(0);
+    clearProgress();
     setSession(newProgress());
-    setView("start-point");
+    setView(standalone ? "intro" : "start-point");
   }
 
   return (
-    <div className="phone-preview" ref={preview}>
+    <div className={"phone-preview" + (standalone ? " standalone-mode" : "")} ref={preview}>
       <div className="phone-screen">
         <div className={"app" + (clubTab ? " app-club" : "") + (complete ? " app-finish" : "")} data-view={view}
           data-station={stationScreen ? station.stage : undefined} ref={screen}
-          inert={Boolean(overlay)}
+          inert={Boolean(overlay) || hostPaused}
+          data-host-paused={hostPaused || undefined}
           onKeyDownCapture={(event) => {
             if (!event.altKey && !event.metaKey && !event.ctrlKey) setInputMode("keyboard");
             if (stationScreen && !event.repeat) unlockAudio();
@@ -227,11 +273,13 @@ function App() {
             {view === "start-point" && <ClubStartPoint heading={heading} begin={begin} />}
             {view === "calendar" && <ClubCalendar heading={heading} training={openTraining} />}
             {view === "action" && <ClubAction heading={heading} />}
+            {view === "intro" && <StandaloneIntro heading={heading} start={() => setView("route")} />}
             {view === "route" && <Route heading={heading} progress={session} begin={enterStation} />}
             {view === "training" && <TrainingInfo heading={heading} active={training.target}
               back={() => setView(training.from)} onLink={(target) => trainingLink("club", target)} />}
 
-            {complete && <Finish heading={heading} onLink={(target) => trainingLink("finish", target)} startPoint={leaveFinish} />}
+            {complete && <Finish heading={heading} onLink={(target) => trainingLink("finish", target)}
+              startPoint={leaveFinish} onExport={downloadAnalyticsReport} />}
             {stationScreen && (
               <section className={"game" + (spatial ? " game-spatial" : "")} key={station.stage} data-completed={lesson || undefined}>
                 <div className="station-content" inert={sceneResult}>
@@ -252,7 +300,7 @@ function App() {
                   <GameHelp.Provider value={lesson || completing ? null : {
                     open: (options) => setOverlay({ kind: "help", options }),
                     showExample: (example) => setOverlay({ kind: "example", example }),
-                    paused: Boolean(overlay),
+                    paused: Boolean(overlay) || hostPaused,
                   }}>
                     <div inert={completing}>
                       <StationBoard station={station} progress={session} submit={action} coach={coach}
@@ -269,10 +317,11 @@ function App() {
           {view === "home" && <footer className="site-footer"><div className="shell">Неофициальный макет DDX Fitness</div></footer>}
           {clubTab && <ClubNavigation tab={clubTab} go={(tab) => tab === "home" ? home() : setView(tab)} training={openTraining} />}
         </div>
+        {hostPaused && <div className="host-pause" role="status"><Icon name="play" size={20} /> Игра на паузе</div>}
         {overlay && <Sheet title={overlay.kind === "exit" ? "Выйти из «Первого подхода»?"
           : overlay.kind === "help" ? "Нужна помощь?" : "Показать приём"} close={() => setOverlay(undefined)}>
           {overlay.kind === "exit" && <>
-            <p>Прогресс завершённых станций сохранится.</p>
+            <p>Текущая станция и принятые действия сохранятся.</p>
             <div className="sheet-actions">
               <SceneButton type="button" className="button primary" onActivate={() => setOverlay(undefined)}>Продолжить</SceneButton>
               <SceneButton type="button" className="button ghost" onActivate={closeApproach}>Выйти</SceneButton>

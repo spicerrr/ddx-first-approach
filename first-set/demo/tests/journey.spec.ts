@@ -337,7 +337,7 @@ test("четыре станции, перетаскивание снарядов
   expect(problems).toEqual([]);
 });
 
-test("выход сохраняет только завершённые станции, справка возвращает к попытке", async ({ page, isMobile }) => {
+test("выход сохраняет текущую попытку, справка возвращает к ней", async ({ page, isMobile }) => {
   const press = (name: string) => activate(page, name, isMobile);
   const move = (pair: readonly [string, string]) => dragProp(page, pair, isMobile);
   await page.goto("");
@@ -346,7 +346,7 @@ test("выход сохраняет только завершённые стан
   await move(placements.dumbbells[0]);
   await press("Выйти");
   const exit = page.getByRole("dialog", { name: "Выйти из «Первого подхода»?" });
-  await expect(exit).toContainText("Прогресс завершённых станций сохранится.");
+  await expect(exit).toContainText("Текущая станция и принятые действия сохранятся.");
   await press("Продолжить");
   await expect(prop(page, "DB_8_A")).toHaveAttribute("data-location", "RACK_8");
 
@@ -371,7 +371,7 @@ test("выход сохраняет только завершённые стан
   await expect(page.locator('.route-stations [data-progress="done"]')).toHaveCount(1);
   await expect(page.locator('.route-stations [aria-current="step"]')).toContainText("Штанга");
   await press("К станции");
-  await expect(weight(page)).toHaveText("20 кг");
+  await expect(weight(page)).toHaveText("40 кг");
   expect(await page.evaluate((key) => localStorage.getItem(key), oldStorageKey)).toBe('{"previous":"cycle"}');
 });
 

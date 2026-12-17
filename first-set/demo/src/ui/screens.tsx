@@ -16,6 +16,33 @@ const stationArt = {
   INVENTORY: "nav-storage",
 } satisfies Record<StationId, string>;
 
+export function StandaloneIntro({ heading, start }: { heading: Heading; start: () => void }) {
+  return (
+    <section className="standalone-intro">
+      <div className="standalone-intro-copy">
+        <p className="standalone-kicker">DDX Fitness · cozy puzzle</p>
+        <h1 ref={heading} tabIndex={-1}>Освой зал<br /><span>через действие</span></h1>
+        <p>Четыре короткие станции помогут без спешки разобраться с гантелями, штангой, скамьёй и хранением инвентаря.</p>
+      </div>
+      <div className="standalone-scene" aria-hidden="true">
+        <img className="standalone-coach" src={asset("approach-coach")} alt="" />
+        <img className="standalone-prop" data-prop="rack" src={asset("nav-rack")} alt="" />
+        <img className="standalone-prop" data-prop="bench" src={asset("nav-bench")} alt="" />
+        <span className="standalone-path" />
+      </div>
+      <ul className="standalone-benefits" aria-label="Что внутри">
+        <li><Icon name="touch" size={18} /><span><strong>10–12 минут</strong> в своём темпе</span></li>
+        <li><Icon name="tip" size={18} /><span><strong>Подсказки</strong> по запросу</span></li>
+        <li><Icon name="check" size={18} /><span><strong>Без регистрации</strong> и оценки</span></li>
+      </ul>
+      <SceneButton type="button" className="button primary" onActivate={start}>
+        Открыть маршрут <Icon name="arrow" />
+      </SceneButton>
+      <p className="standalone-note">Образовательный концепт. Он не заменяет инструктаж тренера и рекомендации по технике.</p>
+    </section>
+  );
+}
+
 export function Route({ heading, progress, begin }: { heading: Heading; progress: Progress; begin: () => void }) {
   const done = completedStationCount(progress);
   return (
@@ -85,10 +112,11 @@ export function SceneResult({ heading, stage, next }: { heading: Heading; stage:
   );
 }
 
-export function Finish({ heading, onLink, startPoint }: {
+export function Finish({ heading, onLink, startPoint, onExport }: {
   heading: Heading;
   onLink: (target: Training) => void;
   startPoint: () => void;
+  onExport?: () => void;
 }) {
   return (
     <section className="finish">
@@ -105,6 +133,9 @@ export function Finish({ heading, onLink, startPoint }: {
         <h2 id="finish-next-title">Выбери тренировку</h2>
         <TrainingOptions titleAs="h3" onLink={onLink} />
       </section>
+      {onExport && <SceneButton type="button" className="button ghost finish-export" onActivate={onExport}>
+        <Icon name="external" size={16} /> Скачать отчёт прохождения
+      </SceneButton>}
       <SceneButton type="button" className="button quiet finish-back" onActivate={startPoint}>
         <Icon name="back" size={16} /> Вернуться в Точку старта
       </SceneButton>

@@ -103,7 +103,9 @@ export async function noOverflow(page: Page) {
 }
 
 export async function openBench(page: Page) {
-  await expect(page.locator(".bench-view")).toHaveAttribute("data-model", "ready");
+  // Cold-loading the PlayCanvas chunk can exceed the default 5 s assertion window
+  // when the suite runs several GPU-backed browsers in parallel.
+  await expect(page.locator(".bench-view")).toHaveAttribute("data-model", "ready", { timeout: 15_000 });
 }
 
 export async function keyboardBench(page: Page, notches = 1) {
