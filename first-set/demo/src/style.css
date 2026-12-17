@@ -449,33 +449,17 @@ h1:focus { outline: 0; }
 }
 .bench-marker {
   visibility: hidden;
-  z-index: 6; padding: 0; border: 0;
+  z-index: 2; padding: 0; border: 0;
   transform: translate(-50%, -50%);
-  color: #073f45; background: transparent;
+  color: var(--aqua-text); background: transparent;
   cursor: grab; touch-action: none; user-select: none;
 }
 .bench-marker:active { cursor: grabbing; }
-.bench-marker-icon {
-  position: relative; z-index: 2; width: 38px; height: 38px; display: grid; place-items: center;
-  border: 2px solid #f7ffff; border-radius: 50%; background: #dffff8f2;
-  box-shadow: 0 5px 13px #002c3355, inset 0 0 0 1px #00a7a966;
-  pointer-events: none;
-}
-.bench-marker-caption {
-  position: absolute; z-index: 3; left: 50%; top: calc(50% + 21px); translate: -50% 0;
-  padding: 3px 7px; border-radius: 999px; background: #073f45e8; color: white;
-  font: 800 8px/1 var(--body); white-space: nowrap; box-shadow: 0 3px 8px #001a1e44; pointer-events: none;
-}
-.bench-marker[data-bench-control="latch"] .bench-marker-icon {
-  background: #ffe86aeF; color: #4b4100; border-color: #fff8b8;
-}
-.bench-marker[data-bench-control="cushion"]::after {
-  content: ""; position: absolute; z-index: 1; left: 50%; top: 50%; width: 48px;
-  border-top: 2px dashed #00a8a2; transform-origin: left center;
-  transform: rotate(var(--gesture-angle, -90deg)); opacity: .8; pointer-events: none;
+.bench-marker svg {
+  transform: rotate(var(--gesture-angle, -90deg)) translateX(10px); pointer-events: none;
 }
 [data-bench-control="latch"][data-hotspot]::before, [data-bench-control="latch"][data-active]::before {
-  content: ""; position: absolute; width: 44px; height: 44px; border-radius: 50%;
+  content: ""; width: 30px; height: 30px; border-radius: 50%;
   border: 2px solid #eafffe; background: #18d1c91c;
   box-shadow: 0 0 11px #27e2d4a6, inset 0 0 7px #31ded146, 0 0 0 1px #00a7a980;
 }

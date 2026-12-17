@@ -212,9 +212,8 @@ test("четыре станции, перетаскивание снарядов
   await expect(page.locator(".bench-station")).toHaveAttribute("data-input", isMobile ? "touch" : "mouse");
   await expect(page.locator(".bench-canvas img")).toHaveCount(0);
   await expect(page.locator(".bench-environment")).toHaveAttribute("src", /station-bench-backdrop\.webp$/);
-  await expect(page.locator('[data-bench-control="latch"]')).toContainText("Фиксатор");
-  await expect(page.locator('[data-bench-control="cushion"]')).toContainText("Спинка");
-  await expect(page.locator(".bench-marker-icon")).toHaveCount(2);
+  await expect(page.locator('[data-bench-control="latch"]')).toHaveAttribute("aria-label", "Отвести и удерживать штифт");
+  await expect(page.locator('[data-bench-control="cushion"]')).toHaveAttribute("aria-label", "Регулировать спинку");
   const canvas = await page.locator(".bench-canvas canvas").elementHandle();
   await press("Показать приём");
   await expect(page.locator(".bench-demo-visual img")).toHaveAttribute("src", /bench-backrest\.gif$/);
