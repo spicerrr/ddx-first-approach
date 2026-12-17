@@ -50,6 +50,7 @@
 - Product/BA: `first-set/ba/README.md`
 - System/SA: `first-set/sa/README.md`
 - Demo/game: `first-set/demo/`
+- Game quality before/after: `first-set/demo/qa/game-quality/README.md`
 - QA: `QA.md`
 - Research/CJM/design: `docs/`
 - Figma: <https://www.figma.com/design/bAr48HsaTbmuNRJ9mk9HiB>
