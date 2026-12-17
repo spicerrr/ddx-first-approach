@@ -163,7 +163,7 @@ function InteractionField({ name, props, targets, onDrop, onPick, tapToPlace = f
   useEffect(() => {
     runtime.current?.update({
       backdrop,
-      backdropOpacity: name === "gym-floor" ? .38 : name === "barbell-table" ? .32 : .34,
+      backdropOpacity: 1,
       items: props,
       targets,
       decor,

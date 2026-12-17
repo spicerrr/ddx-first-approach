@@ -64,8 +64,13 @@ test("четыре станции, перетаскивание снарядов
   await expect(banner.locator("img")).toHaveAttribute("src", /coach-greeting\.webp$/);
   await press("Точка старта");
   await expect(page.getByRole("heading", { name: "Первый подход", level: 1 })).toBeVisible();
-  await expect(page.locator("#club-approach").getByRole("heading")).toHaveText("Освойся без спешки");
+  await expect(page.locator("#club-approach").getByRole("heading")).toHaveText("Освой зал за 5–7 минут");
   await expect(page.getByRole("main").getByRole("button")).toHaveCount(1);
+  await expect(button(page, "Открыть маршрут")).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => {
+    const app = document.querySelector<HTMLElement>(".app")!;
+    return innerWidth >= 520 ? app.scrollHeight <= app.clientHeight + 1 : document.documentElement.scrollHeight <= innerHeight + 1;
+  })).toBe(true);
   await capture(page, info, "01a-start-point");
   await press("Открыть маршрут");
   await press("Выйти");

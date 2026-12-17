@@ -159,7 +159,7 @@ export function createPlayCanvasSpatialRuntime(host: HTMLDivElement, callbacks: 
     anchor: [0, 0, 0, 0],
     pivot: [.5, .5],
     fitMode: FITMODE_COVER,
-    opacity: .36,
+    opacity: 1,
     drawOrder: 0,
   });
   screen.addChild(background);
@@ -542,7 +542,7 @@ export function createPlayCanvasSpatialRuntime(host: HTMLDivElement, callbacks: 
       applyTexture(background, scene.backdrop, width, height);
     }
     background.enabled = Boolean(scene.backdrop);
-    background.element!.opacity = scene.backdropOpacity ?? .36;
+    background.element!.opacity = scene.backdropOpacity ?? 1;
     background.element!.width = width;
     background.element!.height = height;
     setEntityPosition(background, { x: width / 2, y: height / 2, z: 0 });

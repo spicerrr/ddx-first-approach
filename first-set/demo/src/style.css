@@ -589,10 +589,8 @@ h1:focus { outline: 0; }
 .playcanvas-spatial .barbell-balance { z-index: 7; }
 .scene-environment {
   position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; object-fit: cover;
-  pointer-events: none; opacity: .38; filter: saturate(.72) brightness(1.15);
+  pointer-events: none; opacity: 1; filter: none;
 }
-.barbell-table .scene-environment { opacity: .32; }
-.storage-floor .scene-environment { opacity: .34; }
 .gym-floor { aspect-ratio: 100 / 126; }
 .gym-rack-shadow, .supply-rack-shadow {
   position: absolute; left: 4%; right: 4%; top: 54%; height: 6%; border-radius: 50%;

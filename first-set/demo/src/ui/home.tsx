@@ -54,9 +54,9 @@ function ApproachCard() {
     <article className="onboarding-card" aria-labelledby="approach-title" id="club-approach">
       <img className="approach-photo" src={asset("coach-neutral")} alt="" fetchPriority="high" />
       <div className="approach-copy">
-        <p className="approach-kicker">Для первого визита</p>
-        <h2 id="approach-title">Освойся без спешки</h2>
-        <p>Четыре короткие станции помогут понять оборудование ещё до первой тренировки.</p>
+        <p className="approach-kicker">Первые шаги — с тренером</p>
+        <h2 id="approach-title">Освой зал за 5–7 минут</h2>
+        <p>Четыре задания на основном оборудовании.</p>
       </div>
       <div className="approach-meta" aria-label="О маршруте">
         <span><Icon name="play" size={14} /> 5–7 минут</span>
@@ -242,29 +242,20 @@ export function ClubStartPoint({ heading, begin }: { heading: Heading; begin: ()
   return (
     <section className="club-subpage club-start-point">
       <header className="start-point-intro">
-        <p>Знакомство с залом</p>
+        <p>Для тех, кто впервые в DDX</p>
         <h1 ref={heading} tabIndex={-1}>Первый подход</h1>
-        <span>Если ты впервые в DDX, начни отсюда: тренер проведёт по основным зонам и поможет попробовать всё без спешки.</span>
       </header>
       <ApproachCard />
       <section className="start-point-skills" aria-labelledby="start-skills-title">
-        <div><p>После маршрута</p><h2 id="start-skills-title">Ты будешь знать</h2></div>
+        <div><p>4 станции</p><h2 id="start-skills-title">Что попробуешь</h2></div>
         <ul>
-          <li><span><Icon name="gym" size={18} /></span><strong>Порядок</strong><small>Куда вернуть гантели</small></li>
-          <li><span><Icon name="balance" size={18} /></span><strong>Баланс</strong><small>Как собрать штангу</small></li>
-          <li><span><Icon name="bench" size={18} /></span><strong>Настройка</strong><small>Как подстроить скамью</small></li>
-          <li><span><Icon name="storage" size={18} /></span><strong>Пространство</strong><small>Где лежит инвентарь</small></li>
+          <li><span><Icon name="gym" size={18} /></span><strong>Гантели</strong></li>
+          <li><span><Icon name="balance" size={18} /></span><strong>Штанга</strong></li>
+          <li><span><Icon name="bench" size={18} /></span><strong>Скамья</strong></li>
+          <li><span><Icon name="storage" size={18} /></span><strong>Инвентарь</strong></li>
         </ul>
       </section>
-      <section className="start-point-flow" aria-labelledby="start-flow-title">
-        <h2 id="start-flow-title">Как всё пройдёт</h2>
-        <ol>
-          <li><span><Icon name="play" size={17} /></span><div><strong>Смотри на задачу</strong><small>Тренер объяснит одно действие</small></div></li>
-          <li><span><Icon name="touch" size={17} /></span><div><strong>Попробуй сам</strong><small>Передвигай и настраивай оборудование</small></div></li>
-          <li><span><Icon name="tip" size={17} /></span><div><strong>Проси подсказку</strong><small>Ошибаться можно — прогресс сохранится</small></div></li>
-        </ol>
-      </section>
-      <div className="start-point-note"><Icon name="check" size={17} /><span><strong>Без оценки и спешки</strong>Маршрут можно прервать и продолжить позже.</span></div>
+      <div className="start-point-note"><Icon name="tip" size={17} /><span><strong>Тренер подскажет по ходу</strong>Можно выйти и продолжить позже.</span></div>
       <SceneButton type="button" className="button primary start-point-cta" onActivate={begin}>
         Открыть маршрут <Icon name="arrow" size={17} />
       </SceneButton>
