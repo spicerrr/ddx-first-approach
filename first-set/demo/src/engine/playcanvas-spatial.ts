@@ -16,6 +16,7 @@ import {
   TextureHandler,
   TouchDevice,
   Vec2,
+  Vec4,
   WebglGraphicsDevice,
   math,
   type Asset,
@@ -36,6 +37,8 @@ export type SpatialEngineItem = {
   stationary?: boolean;
   fitted?: boolean;
   outermostId?: string;
+  spriteFrames?: number;
+  spriteDurationMs?: number;
 };
 
 export type SpatialEngineTarget = {
@@ -98,6 +101,7 @@ type ItemNode = {
 type TargetNode = { entity: Entity; target: SpatialEngineTarget };
 type DecorNode = { entity: Entity; source?: string; decor: SpatialEngineDecor };
 type Motion = { entity: Entity; from: Vec3; to: Vec3; started: number; duration: number };
+type SpriteMotion = { node: ItemNode; started: number; duration: number; frames: number };
 
 const DESIGN_SIZE = 1000;
 
@@ -177,6 +181,7 @@ export function createPlayCanvasSpatialRuntime(host: HTMLDivElement, callbacks: 
   const textures = new Map<string, TextureRecord>();
   const loading = new Map<string, Promise<TextureRecord>>();
   const motions = new Map<Entity, Motion>();
+  const spriteMotions = new Map<Entity, SpriteMotion>();
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let scene: SpatialEngineScene = { items: [], targets: [] };
   let width = 1;
@@ -221,13 +226,13 @@ export function createPlayCanvasSpatialRuntime(host: HTMLDivElement, callbacks: 
     return promise;
   }
 
-  function applyTexture(entity: Entity, source: string, widthPx?: number, heightPx?: number) {
-    loadTexture(source).then(({ asset, texture }) => {
+  function applyTexture(entity: Entity, source: string, widthPx?: number, heightPx?: number, frames = 1) {
+    return loadTexture(source).then(({ asset, texture }) => {
       if (closed || !entity.element || !entity.parent) return;
       entity.element.textureAsset = asset;
       if (widthPx !== undefined) {
         entity.element.width = widthPx;
-        entity.element.height = heightPx ?? widthPx * texture.height / Math.max(1, texture.width);
+        entity.element.height = heightPx ?? widthPx * texture.height / Math.max(1, texture.width / frames);
       }
       requestRender();
       if (!loading.size) {
@@ -262,8 +267,29 @@ export function createPlayCanvasSpatialRuntime(host: HTMLDivElement, callbacks: 
     entity.element.pivot = new Vec2(anchor[0] / 100, 1 - anchor[1] / 100);
     entity.setLocalEulerAngles(0, 0, -(item.angle ?? 0));
     const cached = textures.get(item.src);
-    if (cached) entity.element.height = imageWidth * cached.texture.height / Math.max(1, cached.texture.width);
-    else if (sourceChanged) applyTexture(entity, item.src, imageWidth);
+    const frames = item.spriteFrames ?? 1;
+    if (cached) entity.element.height = imageWidth * cached.texture.height / Math.max(1, cached.texture.width / frames);
+    else if (sourceChanged) applyTexture(entity, item.src, imageWidth, undefined, frames);
+  }
+
+  function setSpriteFrame(node: ItemNode, frame: number, frames: number) {
+    const rect = new Vec4(frame / frames, 0, 1 / frames, 1);
+    node.entity.element!.rect = rect;
+    node.shadow.element!.rect = rect;
+    node.glow.element!.rect = rect;
+  }
+
+  function startSprite(node: ItemNode, item: SpatialEngineItem) {
+    const frames = item.spriteFrames ?? 1;
+    if (frames <= 1) return;
+    setSpriteFrame(node, 0, frames);
+    spriteMotions.set(node.entity, {
+      node,
+      started: performance.now(),
+      duration: item.spriteDurationMs ?? 690,
+      frames,
+    });
+    requestRender();
   }
 
   function animate(entity: Entity, destination: { x: number; y: number; z: number }, duration = 280) {
@@ -486,9 +512,11 @@ export function createPlayCanvasSpatialRuntime(host: HTMLDivElement, callbacks: 
     setImageGeometry(node.shadow, item, sourceChanged);
     setImageGeometry(node.glow, item, sourceChanged);
     if (sourceChanged) {
-      applyTexture(node.entity, item.src, itemWidth(item));
-      applyTexture(node.shadow, item.src, itemWidth(item));
-      applyTexture(node.glow, item.src, itemWidth(item));
+      const frames = item.spriteFrames ?? 1;
+      if (frames === 1) setSpriteFrame(node, 0, 1);
+      applyTexture(node.entity, item.src, itemWidth(item), undefined, frames).then(() => startSprite(node, item));
+      applyTexture(node.shadow, item.src, itemWidth(item), undefined, frames);
+      applyTexture(node.glow, item.src, itemWidth(item), undefined, frames);
     }
     const destination = itemPosition(item);
     const changed = previous.x !== item.x || previous.y !== item.y || previous.angle !== item.angle || previous.size !== item.size;
@@ -603,7 +631,7 @@ export function createPlayCanvasSpatialRuntime(host: HTMLDivElement, callbacks: 
   }
 
   app.on("update", () => {
-    if (!motions.size) return;
+    if (!motions.size && !spriteMotions.size) return;
     const now = performance.now();
     for (const [entity, motion] of motions) {
       const t = math.clamp((now - motion.started) / motion.duration, 0, 1);
@@ -620,6 +648,12 @@ export function createPlayCanvasSpatialRuntime(host: HTMLDivElement, callbacks: 
         setEntityPosition(node.glow, { x: p.x, y: p.y, z: p.z - .0001 });
       }
       if (t >= 1) motions.delete(entity);
+    }
+    for (const [entity, sprite] of spriteMotions) {
+      const t = math.clamp((now - sprite.started) / sprite.duration, 0, 1);
+      const frame = Math.min(sprite.frames - 1, Math.floor(t * sprite.frames));
+      setSpriteFrame(sprite.node, frame, sprite.frames);
+      if (t >= 1) spriteMotions.delete(entity);
     }
     host.dataset.engineMotion = String(motions.size);
     requestRender();

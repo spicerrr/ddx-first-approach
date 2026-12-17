@@ -37,6 +37,8 @@ type Prop = Point & {
   mounted?: { slide: Point; clamp?: { height: number; closed: boolean } };
   dragSrc?: string;
   outermostId?: string;
+  spriteFrames?: number;
+  spriteDurationMs?: number;
 };
 type Target = Point & { id: string; label: string; width: number; height: number; kind?: string };
 function InteractionField({ name, props, targets, onDrop, onPick, tapToPlace = false, highlight, guideItem,
@@ -568,8 +570,8 @@ type StorageZone = Omit<Target, "id" | "label"> & {
 };
 
 type RackFrame = { left: number; top: number; width: number; height: number };
-const plateRack = { left: 4.5, top: 5, width: 35.3, height: 50 };
-const storageRack = { left: 41, top: 5, width: 57.5, height: 50 };
+const plateRack = { left: 4.5, top: 13, width: 35.3, height: 50 };
+const storageRack = { left: 41, top: 13, width: 57.5, height: 50 };
 
 function rackPoint(frame: RackFrame, x: number, y: number): Point {
   return { x: frame.left + frame.width * x, y: frame.top + frame.height * y };
@@ -653,6 +655,7 @@ function InventoryScene({ station, progress, submit, coach }: SpatialProps) {
     return {
       ...position, id: item.id, label: item.label, location: zone?.id ?? floorId,
       src, mat, dragSrc: floorAsset, layer: mat ? 5 + order : zone ? 4 : 3,
+      spriteFrames: mat ? 18 : undefined, spriteDurationMs: mat ? 690 : undefined,
       caption: !zone && item.weightKg !== undefined ? item.weightKg + " кг" : undefined,
       cue: item.weightKg === undefined ? "storage" : "plate", fitted: Boolean(zone), stationary: Boolean(zone),
     };
