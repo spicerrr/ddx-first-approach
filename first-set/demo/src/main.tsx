@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { completedStationCount, newProgress, nextStation, restoreProgress, start, stationProgress, stationTotal, submit, type Action } from "./engine/game";
 import { clearProgress, readCompletedStations, readProgress, saveCompletedStations, saveProgress } from "./engine/progress-storage";
-import { downloadAnalyticsReport, track } from "./engine/analytics";
+import { track } from "./engine/analytics";
 import { emitGameEvent, subscribeHostCommands } from "./engine/host-bridge";
 import { stations, type StationId } from "./engine/scenario";
 import { Icon } from "./ui/graphics";
@@ -321,7 +321,7 @@ function App() {
               back={() => setView(training.from)} onLink={(target) => trainingLink("club", target)} />}
 
             {complete && <Finish heading={heading} onLink={(target) => trainingLink("finish", target)}
-              startPoint={leaveFinish} onExport={downloadAnalyticsReport} onReplay={replay} mistakes={mistakes} />}
+              startPoint={leaveFinish} onReplay={replay} mistakes={mistakes} />}
             {stationScreen && (
               <section className={"game" + (spatial ? " game-spatial" : "")} key={station.stage} data-completed={lesson || undefined}>
                 <div className="station-content" inert={sceneResult}>

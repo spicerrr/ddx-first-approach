@@ -312,12 +312,8 @@ test("четыре станции, перетаскивание снарядов
   await expect(page.locator(".finish-medal img")).toHaveAttribute("src", /finish-medal\.webp$/);
   await expect(page.getByRole("heading", { name: "Выбери тренировку" })).toBeVisible();
   await expect(page.locator(".finish-next").getByRole("link")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: /Скачать отчёт/ })).toHaveCount(0);
   await capture(page, info, "09-finish");
-  const confidence = page.getByRole("radio", { name: "4", exact: true });
-  if (isMobile) await confidence.tap();
-  else await confidence.click();
-  await page.locator(".finish-feedback select").selectOption("gesture");
-  await expect(confidence).toHaveAttribute("aria-checked", "true");
   const replayOrder = page.getByRole("button", { name: /Порядок.*Гантели/ });
   if (isMobile) await replayOrder.tap();
   else await replayOrder.click();
