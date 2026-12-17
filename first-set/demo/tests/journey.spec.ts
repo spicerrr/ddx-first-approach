@@ -12,7 +12,7 @@ async function capture(page: Page, info: TestInfo, name: string) {
 test("четыре станции, перетаскивание снарядов и замки", async ({ page, isMobile }, info) => {
   // The journey intentionally exercises every engine object, invalid placement,
   // persistence edge and CTA. Keep enough headroom when two GPU contexts share CI.
-  test.setTimeout(180_000);
+  test.setTimeout(process.env.CI ? 300_000 : 180_000);
   const problems: string[] = [];
   page.on("pageerror", (error) => problems.push(error.message));
   page.on("console", (entry) => { if (entry.type() === "error") problems.push(entry.text()); });

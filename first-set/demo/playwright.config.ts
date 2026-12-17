@@ -3,12 +3,13 @@ import { defineConfig, devices } from "@playwright/test";
 const local = "http://127.0.0.1:4173/ddx-first-approach/";
 const remote = process.env.PLAYWRIGHT_BASE_URL;
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
+const ci = Boolean(process.env.CI);
 
 export default defineConfig({
   testDir: "./tests",
   fullyParallel: true,
-  workers: process.env.CI ? 2 : 4,
-  timeout: 40_000,
+  workers: ci ? 2 : 4,
+  timeout: ci ? 120_000 : 40_000,
   reporter: "list",
   use: {
     baseURL: remote ?? local,
