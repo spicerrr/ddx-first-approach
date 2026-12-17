@@ -49,18 +49,61 @@ export function ClubNavigation({ tab, go, training }: { tab: ClubTab; go: (tab: 
   );
 }
 
-function ApproachCard({ begin }: { begin: () => void }) {
+function ApproachCard() {
   return (
     <article className="onboarding-card" aria-labelledby="approach-title" id="club-approach">
       <img className="approach-photo" src={asset("coach-neutral")} alt="" fetchPriority="high" />
       <div className="approach-copy">
-        <h2 id="approach-title">Первый подход</h2>
-        <p>Четыре задания со снарядами перед первым визитом в зал.</p>
-        <SceneButton type="button" className="button primary" onActivate={begin}>
-          Открыть маршрут <Icon name="arrow" size={17} />
-        </SceneButton>
+        <p className="approach-kicker">Для первого визита</p>
+        <h2 id="approach-title">Освойся без спешки</h2>
+        <p>Четыре короткие станции помогут понять оборудование ещё до первой тренировки.</p>
+      </div>
+      <div className="approach-meta" aria-label="О маршруте">
+        <span><Icon name="play" size={14} /> 5–7 минут</span>
+        <span><Icon name="gym" size={14} /> 4 станции</span>
       </div>
     </article>
+  );
+}
+
+function PromoCarousel({ training, startPoint, action }: {
+  training: TrainingLink;
+  startPoint: () => void;
+  action: () => void;
+}) {
+  return (
+    <section className="club-promos" aria-label="Актуальное в DDX Fitness">
+      <div className="club-promo-track">
+        <SceneButton type="button" className="club-promo-card promo-start" onActivate={startPoint} aria-label="Точка старта">
+          <span className="club-promo-copy">
+            <span>Новичкам в DDX</span>
+            <strong>Точка старта</strong>
+            <small>Познакомься с залом до первой тренировки</small>
+            <b>Открыть <Icon name="arrow" size={14} /></b>
+          </span>
+          <img src={asset("coach-greeting")} alt="" fetchPriority="high" />
+        </SceneButton>
+        <SceneButton type="button" className="club-promo-card promo-smart" onActivate={() => training("smart-start")}>
+          <span className="club-promo-copy">
+            <span>Мини-группа · 30 минут</span>
+            <strong>Smart Start</strong>
+            <small>Попробуй тренажёры вместе с тренером</small>
+            <b>Подробнее <Icon name="arrow" size={14} /></b>
+          </span>
+          <img src={asset("nav-mat")} alt="" />
+        </SceneButton>
+        <SceneButton type="button" className="club-promo-card promo-action" onActivate={action}>
+          <span className="club-promo-copy">
+            <span>Тренируйся где удобно</span>
+            <strong>DDX Action</strong>
+            <small>Видеотренировки всегда под рукой</small>
+            <b>Смотреть <Icon name="arrow" size={14} /></b>
+          </span>
+          <img src={asset("nav-bench")} alt="" />
+        </SceneButton>
+      </div>
+      <div className="club-promo-dots" aria-hidden="true"><i /><i /><i /></div>
+    </section>
   );
 }
 
@@ -109,6 +152,31 @@ function TrainingShortcuts({ training }: { training: TrainingLink }) {
   );
 }
 
+function HomePrograms({ training, action }: { training: TrainingLink; action: () => void }) {
+  return (
+    <div className="home-programs">
+      <SceneButton type="button" className="home-program program-group" onActivate={() => training("smart-start")}>
+        <span><small>В клубе</small><strong>Групповые тренировки</strong></span>
+        <img src={asset("nav-mat")} alt="" />
+        <Icon name="chevron" size={16} />
+      </SceneButton>
+      <SceneButton type="button" className="home-program program-solo" onActivate={() => training("intro")}>
+        <span><small>В своём темпе</small><strong>Самостоятельные тренировки</strong></span>
+        <img src={asset("dumbbells")} alt="" />
+      </SceneButton>
+      <SceneButton type="button" className="home-program program-video" onActivate={action}>
+        <span><small>Онлайн</small><strong>Видеотренировки DDX Action</strong></span>
+        <img src={asset("nav-bench")} alt="" />
+      </SceneButton>
+      <SceneButton type="button" className="home-ai-card" onActivate={() => training("intro")}>
+        <span className="home-ai-icon"><Icon name="tip" size={24} /></span>
+        <span><small>Персональный план</small><strong>Программа от ИИ-тренера</strong><em>Подберём нагрузку под твою цель</em></span>
+        <Icon name="chevron" size={18} />
+      </SceneButton>
+    </div>
+  );
+}
+
 export function Home({ heading, training, calendar, startPoint, action }: {
   heading: Heading;
   training: TrainingLink;
@@ -120,6 +188,9 @@ export function Home({ heading, training, calendar, startPoint, action }: {
     <div className="club-home">
       <h1 className="sr-only" ref={heading} tabIndex={-1}>Главная DDX Fitness</h1>
       <section className="club-stories" aria-label="Знакомство с клубом">
+        <SceneButton type="button" className="club-story story-ai" onActivate={() => training("intro")}>
+          <img src={asset("coach-explaining")} alt="" /><span>ИИ-тренер</span>
+        </SceneButton>
         <SceneButton type="button" className="club-story story-smart" onActivate={() => training("smart-start")}>
           <img src={asset("nav-mat")} alt="" /><span>Smart Start</span>
         </SceneButton>
@@ -133,14 +204,7 @@ export function Home({ heading, training, calendar, startPoint, action }: {
           <Icon name="pin" size={36} /><span>Клубы DDX</span>
         </a>
       </section>
-      <SceneButton type="button" className="club-lead" onActivate={startPoint} aria-labelledby="club-lead-title" aria-describedby="club-lead-description">
-        <span className="club-lead-copy">
-          <strong id="club-lead-title">Точка старта</strong>
-          <span id="club-lead-description">Познакомься с залом до первой тренировки</span>
-          <span className="club-lead-action">Открыть <Icon name="arrow" size={14} /></span>
-        </span>
-        <img src={asset("coach-greeting")} alt="" fetchPriority="high" />
-      </SceneButton>
+      <PromoCarousel training={training} startPoint={startPoint} action={action} />
       <section className="club-calendar home-calendar" aria-labelledby="home-calendar-title">
         <h2 id="home-calendar-title">
           <SceneButton type="button" className="club-section-link" onActivate={calendar}>
@@ -149,7 +213,7 @@ export function Home({ heading, training, calendar, startPoint, action }: {
         </h2>
         <Week showAgenda={false} />
         <p className="club-calendar-note">Добавь тренировку</p>
-        <TrainingShortcuts training={training} />
+        <HomePrograms training={training} action={action} />
       </section>
     </div>
   );
@@ -177,8 +241,33 @@ export function ClubAction({ heading }: { heading: Heading }) {
 export function ClubStartPoint({ heading, begin }: { heading: Heading; begin: () => void }) {
   return (
     <section className="club-subpage club-start-point">
-      <h1 ref={heading} tabIndex={-1}>Точка старта</h1>
-      <ApproachCard begin={begin} />
+      <header className="start-point-intro">
+        <p>Знакомство с залом</p>
+        <h1 ref={heading} tabIndex={-1}>Первый подход</h1>
+        <span>Если ты впервые в DDX, начни отсюда: тренер проведёт по основным зонам и поможет попробовать всё без спешки.</span>
+      </header>
+      <ApproachCard />
+      <section className="start-point-skills" aria-labelledby="start-skills-title">
+        <div><p>После маршрута</p><h2 id="start-skills-title">Ты будешь знать</h2></div>
+        <ul>
+          <li><span><Icon name="gym" size={18} /></span><strong>Порядок</strong><small>Куда вернуть гантели</small></li>
+          <li><span><Icon name="balance" size={18} /></span><strong>Баланс</strong><small>Как собрать штангу</small></li>
+          <li><span><Icon name="bench" size={18} /></span><strong>Настройка</strong><small>Как подстроить скамью</small></li>
+          <li><span><Icon name="storage" size={18} /></span><strong>Пространство</strong><small>Где лежит инвентарь</small></li>
+        </ul>
+      </section>
+      <section className="start-point-flow" aria-labelledby="start-flow-title">
+        <h2 id="start-flow-title">Как всё пройдёт</h2>
+        <ol>
+          <li><span><Icon name="play" size={17} /></span><div><strong>Смотри на задачу</strong><small>Тренер объяснит одно действие</small></div></li>
+          <li><span><Icon name="touch" size={17} /></span><div><strong>Попробуй сам</strong><small>Передвигай и настраивай оборудование</small></div></li>
+          <li><span><Icon name="tip" size={17} /></span><div><strong>Проси подсказку</strong><small>Ошибаться можно — прогресс сохранится</small></div></li>
+        </ol>
+      </section>
+      <div className="start-point-note"><Icon name="check" size={17} /><span><strong>Без оценки и спешки</strong>Маршрут можно прервать и продолжить позже.</span></div>
+      <SceneButton type="button" className="button primary start-point-cta" onActivate={begin}>
+        Открыть маршрут <Icon name="arrow" size={17} />
+      </SceneButton>
     </section>
   );
 }

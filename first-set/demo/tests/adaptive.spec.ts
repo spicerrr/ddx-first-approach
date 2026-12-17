@@ -82,7 +82,7 @@ test("при сбое загрузки игровой сцены можно ве
   await begin(page, isMobile);
   await expect(page.getByRole("alert")).toContainText("Станция не загрузилась");
   await activate(page, "В Точку старта", isMobile);
-  await expect(page.getByRole("heading", { name: "Точка старта" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Первый подход", level: 1 })).toBeVisible();
   await activate(page, "Главная", isMobile);
   await expect(button(page, "Точка старта")).toBeVisible();
 });

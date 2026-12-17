@@ -356,7 +356,6 @@ function App() {
             )}
           </main>
 
-          {view === "home" && <footer className="site-footer"><div className="shell">Неофициальный макет DDX Fitness</div></footer>}
           {clubTab && <ClubNavigation tab={clubTab} go={(tab) => tab === "home" ? home() : setView(tab)} training={openTraining} />}
         </div>
         {hostPaused && <div className="host-pause" role="status"><Icon name="play" size={20} /> Игра на паузе</div>}

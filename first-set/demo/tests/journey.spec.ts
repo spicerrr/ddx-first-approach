@@ -63,8 +63,8 @@ test("четыре станции, перетаскивание снарядов
   await expect(banner).toBeInViewport();
   await expect(banner.locator("img")).toHaveAttribute("src", /coach-greeting\.webp$/);
   await press("Точка старта");
-  await expect(page.getByRole("heading", { name: "Точка старта" })).toBeVisible();
-  await expect(page.locator("#club-approach").getByRole("heading")).toHaveText("Первый подход");
+  await expect(page.getByRole("heading", { name: "Первый подход", level: 1 })).toBeVisible();
+  await expect(page.locator("#club-approach").getByRole("heading")).toHaveText("Освойся без спешки");
   await expect(page.getByRole("main").getByRole("button")).toHaveCount(1);
   await capture(page, info, "01a-start-point");
   await press("Открыть маршрут");
@@ -340,7 +340,7 @@ test("четыре станции, перетаскивание снарядов
   expect(kinds("first_approach_hint_level_reached").length).toBeGreaterThan(0);
   expect(events.every((event) => event.schemaVersion === "2" && event.scenarioVersion === "2.0")).toBe(true);
   await press("Вернуться в Точку старта");
-  await expect(page.getByRole("heading", { name: "Точка старта" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Первый подход", level: 1 })).toBeVisible();
   await noOverflow(page);
   expect(problems).toEqual([]);
 });
