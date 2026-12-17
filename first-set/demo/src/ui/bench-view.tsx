@@ -255,7 +255,7 @@ export default function BenchView(props: Props) {
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget) && manipulation.current.keyboard) relock(false);
       }}>
-      <img className="bench-environment" src={asset("station-barbell-backdrop")} alt="" aria-hidden="true" />
+      <img className="bench-environment" src={asset("station-bench-backdrop")} alt="" aria-hidden="true" />
       <div className="bench-canvas" ref={surface} hidden={status === "failed"} />
       {status === "loading" && <p className="bench-status" role="status">Загружается 3D-модель…</p>}
       {status === "failed" && <>

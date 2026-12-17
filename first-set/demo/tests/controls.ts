@@ -63,21 +63,66 @@ export async function keyboardPlace(page: Page, [item, target]: readonly [string
   await dropTarget(page, target).press("Space");
 }
 
-export async function dragProp(page: Page, [item, target]: readonly [string, string], touch = false) {
-  const source = prop(page, item);
-  const receiver = dropTarget(page, target);
-  await source.scrollIntoViewIfNeeded();
-  await receiver.scrollIntoViewIfNeeded();
-  const from = await source.evaluate((node) => {
+async function enginePoint(locator: ReturnType<typeof prop>) {
+  await locator.scrollIntoViewIfNeeded();
+  return locator.evaluate((node) => {
     const box = node.getBoundingClientRect();
     for (const py of [.5, .42, .56, .66, .34, .22, .78]) {
       for (const px of [.5, .64, .35, .79, .23, .89, .11, .95, .05]) {
         const x = box.left + box.width * px, y = box.top + box.height * py;
-        if (document.elementFromPoint(x, y)?.closest("[data-scene-item]") === node) return { x, y };
+        if (document.elementFromPoint(x, y)?.matches("canvas.playcanvas-spatial-canvas")) return { x, y };
       }
     }
     return null;
   });
+}
+
+async function tapPoint(page: Page, point: { x: number; y: number }, touch: boolean) {
+  if (touch) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await cdp.detach();
+    return;
+  }
+  await page.mouse.click(point.x, point.y);
+}
+
+export async function tapEngineProp(page: Page, item: string, touch = false) {
+  const source = prop(page, item);
+  const field = source.locator("xpath=ancestor::*[contains(@class,'playcanvas-spatial')]");
+  await expect(field).toHaveAttribute("data-engine-status", "ready", { timeout: 15_000 });
+  const point = await enginePoint(source);
+  expect(point, item + " можно выбрать на сцене").not.toBeNull();
+  await tapPoint(page, point!, touch);
+}
+
+export async function tapEngineTarget(page: Page, target: string, touch = false) {
+  const receiver = dropTarget(page, target);
+  const field = receiver.locator("xpath=ancestor::*[contains(@class,'playcanvas-spatial')]");
+  await expect(field).toHaveAttribute("data-engine-status", "ready", { timeout: 15_000 });
+  const beforeDropSequence = await field.getAttribute("data-engine-drop-seq");
+  const beforeMotionSequence = await field.getAttribute("data-engine-motion-seq");
+  const rect = (await receiver.boundingBox())!;
+  await tapPoint(page, { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }, touch);
+  await expect(field).not.toHaveAttribute("data-engine-drop-seq", beforeDropSequence ?? "0");
+  await expect(field).not.toHaveAttribute("data-engine-motion-seq", beforeMotionSequence ?? "0");
+  const engineDrop = await field.getAttribute("data-engine-last-drop");
+  if (!engineDrop) throw new Error(target + " не создал engine drop event");
+  const engineDropResult = JSON.parse(engineDrop) as { target: string | null };
+  expect(engineDropResult.target).toBe(target);
+}
+
+export async function dragProp(page: Page, [item, target]: readonly [string, string], touch = false) {
+  const source = prop(page, item);
+  const receiver = dropTarget(page, target);
+  const field = source.locator("xpath=ancestor::*[contains(@class,'playcanvas-spatial')]");
+  await expect(field).toHaveAttribute("data-engine-status", "ready", { timeout: 15_000 });
+  await expect(field).toHaveAttribute("data-engine-motion", "0", { timeout: 15_000 });
+  const beforeDropSequence = await field.getAttribute("data-engine-drop-seq");
+  const expectedEngineItem = await source.getAttribute("data-engine-drag-id") ?? item;
+  await receiver.scrollIntoViewIfNeeded();
+  const from = await enginePoint(source);
   expect(from, item + " можно взять со сцены").not.toBeNull();
   const rect = (await receiver.boundingBox())!;
   const to = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
@@ -97,6 +142,12 @@ export async function dragProp(page: Page, [item, target]: readonly [string, str
     await page.mouse.move(to.x, to.y, { steps: 6 });
     await page.mouse.up();
   }
+  await expect(field).not.toHaveAttribute("data-engine-drop-seq", beforeDropSequence ?? "0");
+  const engineDrop = await field.getAttribute("data-engine-last-drop");
+  if (!engineDrop) throw new Error(item + " не создал engine drop event");
+  const engineDropResult = JSON.parse(engineDrop) as { item: string; target: string | null; percent: [number, number] };
+  expect(engineDropResult.item, `PlayCanvas picked ${engineDropResult.item} instead of ${expectedEngineItem}`).toBe(expectedEngineItem);
+  expect(engineDropResult.target, `PlayCanvas drop ${item} at ${engineDropResult.percent.join(",")}`).toBe(target);
 }
 
 export async function noOverflow(page: Page) {

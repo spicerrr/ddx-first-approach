@@ -33,6 +33,7 @@ const iconPaths = {
   book: <><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6m-6 4h6"/></>,
   person: <><circle cx="12" cy="8" r="3"/><path d="M6 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/></>,
   rotate: <><path d="M4 11a8 8 0 1 1 2 6M4 5v6h6"/></>,
+  replay: <><path d="M4 11a8 8 0 1 1 2.3 5.7"/><path d="M4 5v6h6"/></>,
   touch: <><path d="M9 15V6a2 2 0 0 1 4 0v6l4 1a3 3 0 0 1 2 3v2a3 3 0 0 1-3 3h-3a4 4 0 0 1-3-1l-4-4a1.7 1.7 0 0 1 2-2Z"/><path d="M5 7V5m12 2V5"/></>,
   mouse: <><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v3"/></>,
   keyboard: <><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h1m3 0h1m3 0h1m-8 4h8"/></>,

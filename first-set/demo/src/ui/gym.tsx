@@ -1,8 +1,9 @@
-import { useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
-import { createPortal, preload } from "react-dom";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { preload } from "react-dom";
 import { barbellLayout, checkBarbell, type BarbellDestination } from "../engine/barbell";
 import { inventoryPlacements, stationTotal, type Action, type Progress, type Result } from "../engine/game";
 import { inventoryMilestone, inventoryRemaining } from "../engine/inventory";
+import { createPlayCanvasSpatialRuntime, type SpatialEngineDecor } from "../engine/playcanvas-spatial";
 import { barbell, barbellSides, floorId, inventoryPlateWeights, plateRackSlot, rackRows, rackTargets, stationDetails, type BarbellSide, type Station } from "../engine/scenario";
 import { barbellRule, dumbbellRule, inventoryRule, shelfLabels } from "../engine/station-hints";
 import { asset, Icon, inventoryAsset } from "./graphics";
@@ -38,20 +39,8 @@ type Prop = Point & {
   outermostId?: string;
 };
 type Target = Point & { id: string; label: string; width: number; height: number; kind?: string };
-type Held = {
-  prop: Prop;
-  id: number;
-  origin: Point;
-  offset: Point;
-  width: number;
-  moved: boolean;
-};
-type Drag = Point & { prop: Prop; width: number; over?: string };
-type Retreat = Drag & { dx: number; dy: number };
-type Landing = { from: Point; destination: string };
-
 function InteractionField({ name, props, targets, onDrop, onPick, tapToPlace = false, highlight, guideItem,
-  verified, prompt, footer, backdrop, children }: {
+  verified, prompt, footer, backdrop, decor = [], children }: {
   name: string;
   props: readonly Prop[];
   targets: readonly Target[];
@@ -64,44 +53,38 @@ function InteractionField({ name, props, targets, onDrop, onPick, tapToPlace = f
   prompt?: string;
   footer?: ReactNode;
   backdrop?: string;
-  children: ReactNode;
+  decor?: readonly SpatialEngineDecor[];
+  children?: ReactNode;
 }) {
   const field = useRef<HTMLDivElement>(null);
-  const start = useRef<Held | null>(null);
-  const [drag, setDrag] = useState<Drag | null>(null);
-  const [retreat, setRetreat] = useState<Retreat | null>(null);
-  const [landings, setLandings] = useState<Readonly<Record<string, Landing>>>({});
+  const runtime = useRef<ReturnType<typeof createPlayCanvasSpatialRuntime> | null>(null);
+  const propsRef = useRef(props);
+  const onPickRef = useRef(onPick);
+  const commitRef = useRef<(prop: Prop, target: string) => Result>(() => {
+    throw new Error("Spatial commit is not initialized");
+  });
+  const selectedRef = useRef<{ prop: Prop; keyboard: boolean } | null>(null);
+  const handlers = useRef<{
+    select: (prop: Prop, keyboard: boolean) => void;
+    place: (target: string) => boolean;
+  }>({
+    select: (_prop: Prop, _keyboard: boolean) => {},
+    place: (_target: string) => false,
+  });
   const [returned, setReturned] = useState<string>();
   const [selected, setSelected] = useState<{ prop: Prop; keyboard: boolean } | null>(null);
+  propsRef.current = props;
+  onPickRef.current = onPick;
+  selectedRef.current = selected;
 
-  function scenePoint(point: Point): Point {
-    const bounds = field.current!.getBoundingClientRect();
-    return { x: (point.x - bounds.left) * 100 / bounds.width, y: (point.y - bounds.top) * 100 / bounds.height };
+  function effective(prop: Prop) {
+    return props.find((item) => item.id === prop.outermostId) ?? prop;
   }
 
-  function targetAt(event: PointerEvent) {
-    const { x, y } = scenePoint({ x: event.clientX, y: event.clientY });
-    return targets.find((target) =>
-      Math.abs(x - target.x) <= target.width / 2 && Math.abs(y - target.y) <= target.height / 2,
-    )?.id;
-  }
-
-  function clearLanding(id: string) {
-    setLandings((previous) => {
-      if (!previous[id]) return previous;
-      const next = { ...previous };
-      delete next[id];
-      return next;
-    });
-  }
-
-  function commit(prop: Prop, target: string, from: Point = prop) {
+  function commit(prop: Prop, target: string) {
     const result = onDrop(prop, target);
     if (result.accepted) {
       setReturned(undefined);
-      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        setLandings((previous) => ({ ...previous, [prop.id]: { from, destination: target } }));
-      }
       if (result.progress.phase === "playing" && target !== floorId) playFeedback(prop.cue, prop.pulse);
     } else {
       setReturned(prop.id);
@@ -109,72 +92,19 @@ function InteractionField({ name, props, targets, onDrop, onPick, tapToPlace = f
     }
     return result;
   }
-
-  function pointerDown(event: PointerEvent<HTMLDivElement>, prop: Prop) {
-    if (prop.stationary || !event.isPrimary || event.button !== 0 || start.current) return;
-    const picked = props.find((item) => item.id === prop.outermostId) ?? prop;
-    onPick?.(picked.id);
-    playFeedback("grab", 4);
-    setReturned(undefined);
-    setRetreat(null);
-    const rect = event.currentTarget.getBoundingClientRect();
-    const width = picked === prop ? rect.width : field.current!.getBoundingClientRect().width * picked.size / 100;
-    start.current = {
-      prop: picked, id: event.pointerId, moved: false, width,
-      origin: { x: event.clientX, y: event.clientY },
-      offset: picked === prop ? { x: event.clientX - rect.left, y: event.clientY - rect.top } : { x: width / 2, y: width / 2 },
-    };
-    if (!tapToPlace) setSelected(null);
-    event.currentTarget.setPointerCapture(event.pointerId);
-  }
-
-  function pointerMove(event: PointerEvent<HTMLDivElement>) {
-    const held = start.current;
-    if (!held || held.id !== event.pointerId) return;
-    if (!held.moved) {
-      if (Math.hypot(event.clientX - held.origin.x, event.clientY - held.origin.y) < 6) return;
-      held.moved = true;
-      setSelected(null);
-      clearLanding(held.prop.id);
-    }
-    setDrag({
-      prop: held.prop, width: held.width,
-      x: event.clientX - held.offset.x, y: event.clientY - held.offset.y,
-      over: targetAt(event),
-    });
-  }
-
-  function pointerEnd(event: PointerEvent<HTMLDivElement>, cancelled: boolean) {
-    const held = start.current;
-    if (!held || held.id !== event.pointerId) return;
-    start.current = null;
-    setDrag(null);
-    if (cancelled) return;
-    if (!held.moved) {
-      if (tapToPlace && selected?.prop.id === held.prop.id) cancelSelection();
-      else if (tapToPlace) select(held.prop, false);
-      return;
-    }
-    const target = targetAt(event);
-    const from = scenePoint({ x: event.clientX - held.offset.x + held.width / 2, y: event.clientY });
-    if (target && commit(held.prop, target, from).accepted) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const source = field.current?.querySelector('[data-scene-item="' + held.prop.id + '"]')?.getBoundingClientRect();
-    if (!source) return;
-    const x = event.clientX - held.offset.x, y = event.clientY - held.offset.y;
-    setRetreat({ prop: held.prop, width: held.width, x, y, dx: source.left - x, dy: source.top - y });
-  }
+  commitRef.current = commit;
 
   function focusProp(prop: Prop) {
     field.current?.querySelector<HTMLElement>('[data-scene-item="' + prop.id + '"]')?.focus({ preventScroll: true });
   }
 
   function select(prop: Prop, usingKeyboard: boolean) {
+    const picked = effective(prop);
     if (usingKeyboard) {
-      onPick?.(prop.id);
+      onPick?.(picked.id);
       playFeedback("grab", 4);
     }
-    setSelected({ prop, keyboard: usingKeyboard });
+    setSelected({ prop: picked, keyboard: usingKeyboard });
     if (usingKeyboard) {
       field.current?.querySelector<HTMLElement>("[data-scene-target]")?.focus({ preventScroll: true });
     }
@@ -191,69 +121,107 @@ function InteractionField({ name, props, targets, onDrop, onPick, tapToPlace = f
       focusProp(selected.prop);
       setSelected(null);
     }
+    return false;
   }
 
-  const floating = drag ?? retreat;
-  const guide = !floating && highlight ? targets.find(({ id }) => id === highlight) : undefined;
+  handlers.current.select = select;
+  handlers.current.place = (target) => placeSelected(target);
+
+  useEffect(() => {
+    if (!field.current) return;
+    runtime.current = createPlayCanvasSpatialRuntime(field.current, {
+      onDrop: (id, target) => {
+        const prop = propsRef.current.find((item) => item.id === id);
+        if (!prop) return false;
+        setSelected(null);
+        return commitRef.current(prop, target).accepted;
+      },
+      onPick: (id) => {
+        onPickRef.current?.(id);
+        playFeedback("grab", 4);
+        setReturned(undefined);
+        if (!tapToPlace) setSelected(null);
+      },
+      onSelect: (id) => {
+        if (!id) {
+          setSelected(null);
+          return;
+        }
+        const prop = propsRef.current.find((item) => item.id === id);
+        if (prop) handlers.current.select(prop, false);
+      },
+      onTarget: (target) => { handlers.current.place(target); },
+      onReady: () => {},
+      onError: (reason) => console.error("[PlayCanvas spatial]", reason),
+    });
+    return () => {
+      runtime.current?.destroy();
+      runtime.current = null;
+    };
+  }, [tapToPlace]);
+
+  useEffect(() => {
+    runtime.current?.update({
+      backdrop,
+      backdropOpacity: name === "gym-floor" ? .38 : name === "barbell-table" ? .32 : .34,
+      items: props,
+      targets,
+      decor,
+      selected: selected?.prop.id,
+      highlight,
+      tapToPlace,
+      verified,
+    });
+  }, [backdrop, decor, highlight, name, props, selected, tapToPlace, targets, verified]);
+
+  const guide = highlight ? targets.find(({ id }) => id === highlight) : undefined;
   const guidedProp = guide && props.find(({ id, stationary }) => id === guideItem && !stationary);
-  const landedTargets = Object.values(landings).map(({ destination }) => destination);
 
   return <div className="station-arena" data-verified={verified || undefined}>
-    <div className={"interaction-field " + name} ref={field}
+    <div className={"interaction-field playcanvas-spatial " + name} ref={field}
       data-tap-ready={tapToPlace && Boolean(selected) || undefined}
       data-verified={verified || undefined}
       onKeyDown={(event) => {
         if (event.key === "Escape") cancelSelection();
       }}>
-      {backdrop && <img className="scene-environment" src={backdrop} alt="" aria-hidden="true" draggable={false} />}
       {children}
       {guide && guidedProp && <PlacementGuide from={guidedProp} to={guide} />}
       {props.map((prop) => {
-        const landing = landings[prop.id];
-        const landX = landing && field.current ? (landing.from.x - prop.x) * field.current.clientWidth / 100 : 0;
-        const landY = landing && field.current ? (landing.from.y - prop.y) * field.current.clientHeight / 100 : 0;
+        const positioned = effective(prop);
         return (
-          <div key={prop.id} className="scene-prop"
+          <div key={prop.id} className="scene-prop engine-proxy"
             role="img" aria-label={prop.label} aria-keyshortcuts={prop.stationary ? undefined : "Enter Space"}
             tabIndex={prop.stationary ? undefined : 0}
             data-scene-item={prop.id} data-location={prop.location} data-stationary={prop.stationary || undefined}
-            data-held={floating?.prop.id === prop.id ? true : undefined}
-            data-selected={selected?.prop.id === prop.id || undefined}
+            data-engine-object="true"
+            data-engine-drag-id={positioned.id}
+            data-selected={selected?.prop.id === positioned.id || undefined}
             data-guided={guidedProp?.id === prop.id || undefined}
-            data-landed={Boolean(landing) || undefined}
             data-bumped={returned === prop.id || undefined}
             data-coaxial={Boolean(prop.mounted) || undefined}
             data-fitted={prop.fitted || undefined}
             data-clamp={Boolean(prop.mounted?.clamp) || undefined}
             data-mat={prop.mat || undefined}
             style={{
-              left: (prop.x - (prop.mounted?.clamp ? prop.size * (prop.anchor?.[0] ?? 50) / 100 : 0)) + "%",
-              top: (prop.y - (prop.mounted?.clamp ? prop.mounted.clamp.height * (prop.anchor?.[1] ?? 50) / 100 : 0)) + "%",
-              width: prop.mounted || prop.fitted ? prop.size + "%" : "max(44px, " + prop.size + "%)",
-              "--prop-x": -(prop.anchor?.[0] ?? 50) + "%", "--prop-y": -(prop.anchor?.[1] ?? 50) + "%",
-              "--prop-angle": (prop.angle ?? 0) + "deg",
+              left: positioned.x + "%",
+              top: positioned.y + "%",
+              width: positioned.mounted || positioned.fitted ? positioned.size + "%" : "max(44px, " + positioned.size + "%)",
+              "--prop-x": -(positioned.anchor?.[0] ?? 50) + "%", "--prop-y": -(positioned.anchor?.[1] ?? 50) + "%",
+              "--prop-angle": (positioned.angle ?? 0) + "deg",
               "--slide-x": (prop.mounted?.slide.x ?? 0) + "%",
               "--slide-y": (prop.mounted?.slide.y ?? 0) + "%",
-              "--land-x": landX + "px", "--land-y": landY + "px",
               "--clamp-art-layer": prop.mounted?.clamp ? prop.layer : undefined,
               zIndex: prop.mounted?.clamp ? undefined : prop.layer ?? 3,
             } as CSSProperties}
-            onAnimationEnd={(event) => {
-              if (["slide-on-bar", "fly-to-slot", "unroll-mat"].includes(event.animationName)) clearLanding(prop.id);
-            }}
-            onPointerDown={(event) => pointerDown(event, prop)}
-            onPointerMove={pointerMove}
-            onPointerUp={(event) => pointerEnd(event, false)}
-            onPointerCancel={(event) => pointerEnd(event, true)}
-            onLostPointerCapture={(event) => pointerEnd(event, true)}
+            onFocus={() => runtime.current?.focusItem(positioned.id)}
+            onBlur={() => runtime.current?.focusItem(selectedRef.current?.prop.id)}
             onKeyDown={(event) => {
               if (prop.stationary || (event.key !== " " && event.key !== "Enter")) return;
               event.preventDefault();
-              select(prop, true);
+              select(positioned, true);
             }}>
             {prop.mat ? <>
               <span className="mat-sheet" style={{ backgroundImage: `url(${prop.src})` }} />
-              {landing && <img className="mat-flight" src={prop.dragSrc} alt="" draggable={false} />}
             </> : prop.mounted?.clamp ? (
               <div className="mounted-art">
                 <span className="clamp-motion" data-closed={prop.mounted.clamp.closed} style={{ backgroundImage: `url(${asset("bar-clamp")})` }}>
@@ -268,27 +236,20 @@ function InteractionField({ name, props, targets, onDrop, onPick, tapToPlace = f
       {targets.map((target) => (
         <div key={target.id} className="scene-drop" role="button" tabIndex={0} aria-label={target.label}
           data-scene-target={target.id}
+          data-engine-target="true"
           data-target-kind={target.kind}
-          data-over={drag?.over === target.id || undefined}
           data-tip-target={highlight === target.id || undefined}
-          data-settled={target.id !== floorId && landedTargets.includes(target.id) || undefined}
           style={{
             left: target.x + "%", top: target.y + "%", width: target.width + "%", height: target.height + "%",
           }}
-          onClick={tapToPlace ? () => placeSelected(target.id) : undefined}
+          onFocus={() => runtime.current?.focusTarget(target.id)}
+          onBlur={() => runtime.current?.focusTarget(highlight)}
           onKeyDown={(event) => {
             if (!selected || (event.key !== " " && event.key !== "Enter")) return;
             event.preventDefault();
             placeSelected(target.id);
           }} />
       ))}
-      {floating && createPortal(
-        <img className="scene-carried" data-returning={Boolean(retreat) || undefined}
-          src={floating.prop.dragSrc ?? floating.prop.src} alt="" draggable={false} onAnimationEnd={() => setRetreat(null)}
-          style={{ left: floating.x, top: floating.y, width: floating.width, rotate: (floating.prop.angle ?? 0) + "deg",
-            "--return-x": (retreat?.dx ?? 0) + "px", "--return-y": (retreat?.dy ?? 0) + "px" } as CSSProperties} />,
-        document.body,
-      )}
     </div>
     {!verified && (prompt || selected) && <p className="interaction-cue" aria-live="polite">
       <span className="cue-icon"><Icon name={selected?.keyboard ? "keyboard" : "touch"} size={20} /></span>
@@ -356,6 +317,20 @@ function DumbbellScene({ station, progress, submit, coach }: SpatialProps) {
       dragSrc, cue: "dumbbell", fitted: Boolean(spot),
     };
   });
+  const decor: SpatialEngineDecor[] = [
+    {
+      id: "dumbbell-rack", src: asset("dumbbell-rack-empty"),
+      x: dumbbellRack.left, y: dumbbellRack.top, width: dumbbellRack.width, height: dumbbellRack.height,
+      anchor: [0, 0], layer: 5,
+    },
+    ...rackPockets.filter((pocket) => !pocket.target).flatMap(({ weight, positions }) => {
+      const art = rackArt.parts[String(weight) as keyof typeof rackArt.parts];
+      return positions.map((position) => ({
+        id: `fixed-${weight}-${position.x}`, src: asset("rack-dumbbell-" + weight),
+        ...position, width: art.width * rackedDumbbellScale, anchor: [art.anchor[0], art.anchor[1]] as const, layer: 7,
+      }));
+    }),
+  ];
 
   function place(prop: Prop, destination: string) {
     const weight = station.items.find(({ id }) => id === prop.id)!.weightKg!;
@@ -383,22 +358,13 @@ function DumbbellScene({ station, progress, submit, coach }: SpatialProps) {
         }} />} />
       <InteractionField name="gym-floor" props={props} targets={rackDropTargets} highlight={coach.line?.highlight} onDrop={place}
         backdrop={asset("station-dumbbells-backdrop")}
+        decor={decor}
         guideItem={hintItem?.id} prompt="Перетащи гантель на свободное место."
         onPick={(item) => { setPicked(item); coach.act(); }} tapToPlace>
-        <span className="gym-rack-shadow" aria-hidden="true" />
-        <img className="scene-backdrop" style={rackStyle(dumbbellRack)} src={asset("dumbbell-rack-empty")} draggable={false}
-          alt={rackRows.map((row, shelf) => {
-            const fixed = row.filter((weightKg) => !rackTargets.some((slot) => slot.weightKg === weightKg));
-            return `На ${shelf ? "нижней" : "верхней"} полке стоят пары ${fixed.join(", ")} кг.`;
-          }).join(" ")} />
-        {rackPockets.filter((pocket) => !pocket.target).flatMap(({ weight, positions }) => {
-          const art = rackArt.parts[String(weight) as keyof typeof rackArt.parts];
-          return positions.map((position) => (
-            <img className="rack-fixed-dumbbell" key={weight + "-" + position.x} src={asset("rack-dumbbell-" + weight)} alt=""
-              draggable={false} style={{ left: position.x + "%", top: position.y + "%", width: art.width * rackedDumbbellScale + "%",
-                transform: `translate(${-art.anchor[0]}%, ${-art.anchor[1]}%)` }} />
-          ));
-        })}
+        <span className="sr-only" role="img" aria-label={rackRows.map((row, shelf) => {
+          const fixed = row.filter((weightKg) => !rackTargets.some((slot) => slot.weightKg === weightKg));
+          return `На ${shelf ? "нижней" : "верхней"} полке стоят пары ${fixed.join(", ")} кг.`;
+        }).join(" ")} />
         {rackPockets.map((pocket) => {
           const filled = pocket.target ? props.filter((prop) => prop.location === pocket.target?.id).length : 2;
           const highlighted = pocket.target?.id === coach.line?.highlight;
@@ -457,7 +423,6 @@ function BarbellScene({ progress, submit, coach }: Props & { coach: Coach }) {
     steps: ["Оба замка закрыты. Осталось проверить сборку.", "Внизу есть кнопка «Проверить».", "Нажми «Проверить»." ] as const,
   } : barbellRule(check.issue, layout));
   const mounts = new Map<string, { side: BarbellSide; axial: number; thickness: number }>();
-  let diskHeight = 0;
   for (const side of barbellSides) {
     const sign = side === "LEFT" ? -1 : 1;
     let end = .662;
@@ -466,7 +431,6 @@ function BarbellScene({ progress, submit, coach }: Props & { coach: Coach }) {
       if (disk?.kind !== "disk") continue;
       const { thickness } = diskDetails[disk.weightKg];
       mounts.set(id, { side, axial: sign * (end + thickness / 2), thickness });
-      diskHeight = Math.max(diskHeight, barbellArt.parts[diskDetails[disk.weightKg].asset].height);
       end += thickness + .003;
     }
     const clamp = assembly.collars[side];
@@ -539,7 +503,6 @@ function BarbellScene({ progress, submit, coach }: Props & { coach: Coach }) {
   }
 
   const shaft = barbellArt.parts["bar-shaft"];
-  const shadowTop = onShaft(0, verified).y + (verified ? 1.84 : 1) * (diskHeight / 2 - 1.4);
   return (
     <div className="barbell-board">
       <CoachFeedback message={stationDetails.BARBELL.instruction} line={coach.line}
@@ -554,13 +517,13 @@ function BarbellScene({ progress, submit, coach }: Props & { coach: Coach }) {
       </div>
       <InteractionField key={resetCount} name="barbell-table" props={verified ? props.filter((prop) => prop.location !== floorId) : props}
         backdrop={asset("station-barbell-backdrop")}
+        decor={[{
+          id: "barbell-shaft", src: asset("bar-shaft"), x: onShaft(0).x, y: onShaft(0, verified).y,
+          width: shaft.width * shaftScale, anchor: [shaft.anchor[0], shaft.anchor[1]] as const, layer: 5,
+        }]}
         targets={verified ? [] : barbellTargets} verified={verified} prompt={prompt}
         onPick={coach.act}
         onDrop={(prop, destination) => apply({ kind: "move-barbell", item: prop.id, destination: destination as BarbellDestination })}>
-        <span className="barbell-shadow" style={{ top: shadowTop + "%" }} aria-hidden="true" />
-        <img className="shaft-art" src={asset("bar-shaft")} alt="" draggable={false}
-          style={{ left: onShaft(0).x + "%", top: onShaft(0, verified).y + "%", width: shaft.width * shaftScale + "%",
-            transform: "translate(" + -shaft.anchor[0] + "%," + -shaft.anchor[1] + "%)" }} />
         {verified && <div className="barbell-balance"><Icon name="check" size={17} /> {layout.leftKg} / {layout.rightKg} кг</div>}
         {barbellSides.map((side) => {
           const id = assembly.collars[side];
@@ -610,10 +573,6 @@ const storageRack = { left: 41, top: 5, width: 57.5, height: 50 };
 
 function rackPoint(frame: RackFrame, x: number, y: number): Point {
   return { x: frame.left + frame.width * x, y: frame.top + frame.height * y };
-}
-
-function rackStyle(frame: RackFrame): CSSProperties {
-  return { left: frame.left + "%", top: frame.top + "%", width: frame.width + "%", height: frame.height + "%" };
 }
 
 function shelf(level: number, text: string, size: number, stack = false): StorageZone {
@@ -725,14 +684,17 @@ function InventoryScene({ station, progress, submit, coach }: SpatialProps) {
         }} />} />
       <InteractionField name="storage-floor" props={props} targets={zones} highlight={guidedItem?.targetId}
         backdrop={asset("station-inventory-backdrop")}
+        decor={[
+          { id: "plate-rack", src: asset("inventory-plate-rack"), x: plateRack.left, y: plateRack.top,
+            width: plateRack.width, height: plateRack.height, anchor: [0, 0], layer: 5 },
+          { id: "supply-rack", src: asset("inventory-storage-rack"), x: storageRack.left, y: storageRack.top,
+            width: storageRack.width, height: storageRack.height, anchor: [0, 0], layer: 5 },
+        ]}
         guideItem={guidedItem?.id} tapToPlace onDrop={place} onPick={(item) => { setPicked(item); coach.act(); }}
         footer={<div className="inventory-progress" aria-live="polite">
           <InventoryMeter icon="disc" label="Диски" remaining={remaining.plates} />
           <InventoryMeter icon="cube" label="Инвентарь" remaining={remaining.supplies} />
         </div>}>
-        <span className="supply-rack-shadow" aria-hidden="true" />
-        <img className="storage-rack plate-rack" style={rackStyle(plateRack)} src={asset("inventory-plate-rack")} draggable={false} alt="" />
-        <img className="storage-rack supply-rack" style={rackStyle(storageRack)} src={asset("inventory-storage-rack")} draggable={false} alt="" />
         {zones.map((zone) => {
           const full = zone.items.length === zone.spots.length;
           return <div key={zone.id} className="storage-slot" aria-hidden="true">

@@ -4,7 +4,7 @@ import { completedStationCount, newProgress, nextStation, restoreProgress, start
 import { clearProgress, readCompletedStations, readProgress, saveCompletedStations, saveProgress } from "./engine/progress-storage";
 import { downloadAnalyticsReport, track } from "./engine/analytics";
 import { emitGameEvent, subscribeHostCommands } from "./engine/host-bridge";
-import { stations } from "./engine/scenario";
+import { stations, type StationId } from "./engine/scenario";
 import { Icon } from "./ui/graphics";
 import { Finish, Route, SceneResult, StandaloneIntro, TrainingInfo, type Training } from "./ui/screens";
 import { ClubAction, ClubCalendar, ClubHeader, ClubNavigation, ClubStartPoint, Home, type ClubTab } from "./ui/home";
@@ -16,6 +16,7 @@ import { GameHelp, HintExample, type Example, type HelpOptions } from "./ui/stat
 import { enableAudio, playFeedback, unlockAudio } from "./ui/feedback";
 import { StationBoard } from "./ui/station-board";
 import { warmStation } from "./ui/station-resources";
+import { buildId } from "./engine/build";
 import "./style.css";
 
 type EntryView = ClubTab | "intro" | "route" | "play" | "finish";
@@ -33,6 +34,9 @@ function App() {
   const [inputMode, setInputMode] = useState(initialInputMode);
   const [soundOn, setSoundOn] = useState(true);
   const [hostPaused, setHostPaused] = useState(false);
+  const [replayStage, setReplayStage] = useState<StationId>();
+  const [mistakes, setMistakes] = useState<Record<StationId, number>>({ DUMBBELLS: 0, BARBELL: 0, BENCH: 0, INVENTORY: 0 });
+  const finishedSession = useRef(session);
   const preview = useRef<HTMLDivElement>(null);
   const screen = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -58,8 +62,8 @@ function App() {
   useEffect(() => {
     // Merely opening the club home must not create an empty v2 checkpoint:
     // it would mask a valid legacy completed-station migration.
-    if (view === "route" || view === "play" || view === "finish") saveProgress(session);
-  }, [session, view]);
+    if (!replayStage && (view === "route" || view === "play" || view === "finish")) saveProgress(session);
+  }, [replayStage, session, view]);
 
   useEffect(() => {
     emitGameEvent("ready", { mode: standalone ? "standalone" : "embedded" });
@@ -90,9 +94,9 @@ function App() {
       return;
     }
     // Keep the last landing visible before switching to the result.
-    const timer = window.setTimeout(() => setView("finish"), 920);
+    const timer = window.setTimeout(() => replayStage ? finishReplay() : setView("finish"), 920);
     return () => window.clearTimeout(timer);
-  }, [completing]);
+  }, [completing, replayStage]);
 
   useEffect(() => {
     if (!stationScreen) return;
@@ -149,6 +153,10 @@ function App() {
   }
 
   function closeApproach() {
+    if (replayStage) {
+      finishReplay();
+      return;
+    }
     setOverlay(undefined);
     if (view === "route" && session.phase === "ready" && stationsDone === 0) {
       track({ eventType: "first_approach_skipped" });
@@ -158,6 +166,10 @@ function App() {
   }
 
   function returnToRoute() {
+    if (replayStage) {
+      finishReplay();
+      return;
+    }
     if (lesson) {
       setSession(nextStation(session));
       coach.reset();
@@ -200,7 +212,7 @@ function App() {
         phase: result.progress.phase,
       });
       const done = completedStationCount(result.progress);
-      if (done !== stationsDone) {
+      if (!replayStage && done !== stationsDone) {
         rememberCompleted(done);
         track({ eventType: "first_approach_stage_completed", stage: station.stage });
         if (result.progress.phase === "complete") {
@@ -212,10 +224,31 @@ function App() {
       else if (input.kind === "bench-adjustment") playFeedback("bench");
       if (input.kind === "finish-bench") {
         coach.reset();
-        setView("route");
+        if (replayStage) finishReplay();
+        else setView("route");
       }
-    } else if (input.kind === "orient") playFeedback("error");
+    } else {
+      if (result.message) setMistakes((current) => ({ ...current, [station.stage]: current[station.stage] + 1 }));
+      if (input.kind === "orient") playFeedback("error");
+    }
     return result;
+  }
+
+  function replay(stage: StationId) {
+    finishedSession.current = session;
+    const stageIndex = stations.findIndex((station) => station.stage === stage);
+    const fresh = start({ ...newProgress(), stageIndex, orientationComplete: true });
+    setReplayStage(stage);
+    setSession(fresh);
+    coach.reset();
+    setView("play");
+  }
+
+  function finishReplay() {
+    setSession(finishedSession.current);
+    setReplayStage(undefined);
+    coach.reset();
+    setView("finish");
   }
 
   function trainingLink(source: "club" | "finish", target: Training) {
@@ -231,7 +264,7 @@ function App() {
   }
 
   return (
-    <div className={"phone-preview" + (standalone ? " standalone-mode" : "")} ref={preview}>
+    <div className={"phone-preview" + (standalone ? " standalone-mode" : "")} ref={preview} data-build={buildId}>
       <div className="phone-screen">
         <div className={"app" + (clubTab ? " app-club" : "") + (complete ? " app-finish" : "")} data-view={view}
           data-station={stationScreen ? station.stage : undefined} ref={screen}
@@ -288,7 +321,7 @@ function App() {
               back={() => setView(training.from)} onLink={(target) => trainingLink("club", target)} />}
 
             {complete && <Finish heading={heading} onLink={(target) => trainingLink("finish", target)}
-              startPoint={leaveFinish} onExport={downloadAnalyticsReport} />}
+              startPoint={leaveFinish} onExport={downloadAnalyticsReport} onReplay={replay} mistakes={mistakes} />}
             {stationScreen && (
               <section className={"game" + (spatial ? " game-spatial" : "")} key={station.stage} data-completed={lesson || undefined}>
                 <div className="station-content" inert={sceneResult}>
@@ -318,7 +351,7 @@ function App() {
                   </GameHelp.Provider>
                 </div>
                 {sceneResult && (station.stage === "DUMBBELLS" || station.stage === "BARBELL") &&
-                  <SceneResult heading={heading} stage={station.stage} next={returnToRoute} />}
+                  <SceneResult heading={heading} stage={station.stage} next={replayStage ? finishReplay : returnToRoute} />}
               </section>
             )}
           </main>
@@ -350,6 +383,7 @@ function App() {
               setSoundOn(!soundOn);
             }}>Звук {soundOn ? "включён" : "выключен"}</SceneButton>
             <SceneButton type="button" className="button quiet" onActivate={() => setOverlay(undefined)}>Вернуться к станции</SceneButton>
+            <small className="build-id">Сборка {buildId}</small>
           </div>}
           {overlay.kind === "example" && <>
             <HintExample example={overlay.example} />

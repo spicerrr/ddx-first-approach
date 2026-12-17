@@ -60,14 +60,14 @@ test("коврик кладётся поверх уже размещённого
   await openSavedInventory(page, isMobile, 0);
   const first = prop(page, "MAT_1");
   const second = prop(page, "MAT_2");
+  const engine = page.locator(".storage-floor");
   await expect(first).toHaveAttribute("data-stationary", "true");
-  await expect(first.locator(".mat-sheet")).toHaveCSS("background-position-x", "100%");
+  await expect(engine).toHaveAttribute("data-engine-items", /MAT_1=[^ ]*mat-unroll[^ ]*@[^ ]*,5(?: |$)/);
   await keyboardPlace(page, ["MAT_2", "MATS"]);
   await expect(second).toHaveAttribute("data-location", "MATS");
   await expect(second).not.toHaveAttribute("data-landed", "true");
-  await expect(second.locator(".mat-sheet")).toHaveCSS("animation-name", "none");
-  await expect(second).toHaveCSS("z-index", "6");
-  await expect(first).toHaveCSS("z-index", "5");
+  await expect(engine).toHaveAttribute("data-engine-motion", "0");
+  await expect(engine).toHaveAttribute("data-engine-items", /MAT_2=[^ ]*mat-unroll-teal[^ ]*@[^ ]*,6(?: |$)/);
   await expect(page.locator(".scene-response")).toContainText("Коврики лежат стопкой на нижней полке.");
 
   const pending = await looseInventory(page);

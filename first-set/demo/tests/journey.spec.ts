@@ -1,5 +1,5 @@
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
-import { activate, adjustBench, begin, button, dragProp, dropTarget, enterInventory, keyboardBench, looseInventory, noOverflow, openBench, openRoute, placements, prop } from "./controls";
+import { activate, adjustBench, begin, button, dragProp, dropTarget, enterInventory, keyboardBench, looseInventory, noOverflow, openBench, openRoute, placements, prop, tapEngineProp, tapEngineTarget } from "./controls";
 
 const oldStorageKey = "first-approach-interactive-v3";
 const score = (page: Page, done: number, all: number) => page.getByLabel("Выполнено " + done + " из " + all, { exact: true });
@@ -10,7 +10,9 @@ async function capture(page: Page, info: TestInfo, name: string) {
 }
 
 test("четыре станции, перетаскивание снарядов и замки", async ({ page, isMobile }, info) => {
-  test.setTimeout(95_000);
+  // The journey intentionally exercises every engine object, invalid placement,
+  // persistence edge and CTA. Keep enough headroom when two GPU contexts share CI.
+  test.setTimeout(180_000);
   const problems: string[] = [];
   page.on("pageerror", (error) => problems.push(error.message));
   page.on("console", (entry) => { if (entry.type() === "error") problems.push(entry.text()); });
@@ -88,7 +90,7 @@ test("четыре станции, перетаскивание снарядов
   expect(initialAvatar[1]).toBe(initialAvatar[0]);
   await expect(page.locator('.rack-pair[data-shelf="1"]')).toHaveCount(4);
   await expect(page.locator('.rack-pair[data-shelf="2"]')).toHaveCount(4);
-  await expect(page.locator(".gym-floor .scene-backdrop")).toHaveAttribute("src", /dumbbell-rack-empty\.webp$/);
+  await expect(page.locator(".gym-floor")).toHaveAttribute("data-engine-decor", /(?:^| )dumbbell-rack(?: |$)/);
   await expect(dropTarget(page, "RACK_12")).toHaveAccessibleName("Нижняя полка, пара 2");
   await expect(dropTarget(page, "RACK_16")).toHaveAccessibleName("Нижняя полка, пара 4");
   await expect(page.locator(".gym-floor").getByText(/\d+ кг/)).toHaveCount(0);
@@ -209,7 +211,7 @@ test("четыре станции, перетаскивание снарядов
   await expect(benchCue).not.toContainText(/Space|пробел/i);
   await expect(page.locator(".bench-station")).toHaveAttribute("data-input", isMobile ? "touch" : "mouse");
   await expect(page.locator(".bench-canvas img")).toHaveCount(0);
-  await expect(page.locator(".bench-environment")).toHaveAttribute("src", /station-barbell-backdrop\.webp$/);
+  await expect(page.locator(".bench-environment")).toHaveAttribute("src", /station-bench-backdrop\.webp$/);
   const canvas = await page.locator(".bench-canvas canvas").elementHandle();
   await press("Показать приём");
   await expect(page.locator(".bench-demo-visual img")).toHaveAttribute("src", /bench-backrest\.gif$/);
@@ -251,9 +253,9 @@ test("четыре станции, перетаскивание снарядов
   await expect(remaining).toHaveText("Осталось 8");
   await expect(page.locator(".storage-floor [data-location='FLOOR']")).toHaveCount(8);
   await expect(page.locator(".storage-floor [data-stationary]")).toHaveCount(5);
-  await expect(page.locator(".plate-rack")).toHaveAttribute("src", /inventory-plate-rack\.webp$/);
-  const rack = page.locator(".supply-rack");
-  await expect(rack).toHaveAttribute("src", /inventory-storage-rack\.webp$/);
+  const storageEngine = page.locator(".storage-floor");
+  await expect(storageEngine).toHaveAttribute("data-engine-decor-sources", /plate-rack=[^ ]*inventory-plate-rack\.webp/);
+  await expect(storageEngine).toHaveAttribute("data-engine-decor-sources", /supply-rack=[^ ]*inventory-storage-rack\.webp/);
   await expect(page.locator(".storage-floor [data-location='FLOOR'] .scene-prop-caption")).toHaveCount(3);
   await expect(page.locator('.storage-slot-label[data-kind="shelf"]')).toHaveCount(3);
   await capture(page, info, "08-inventory");
@@ -269,13 +271,11 @@ test("четыре станции, перетаскивание снарядов
   await expect(status).toContainText("ориентироваться по подписям на стойках");
 
   const band = prop(page, "BAND_1");
-  if (isMobile) await band.tap();
-  else await band.click();
+  await tapEngineProp(page, "BAND_1", isMobile);
   await expect(band).toHaveAttribute("data-selected", "true");
-  if (isMobile) await dropTarget(page, "BANDS").tap();
-  else await dropTarget(page, "BANDS").click();
+  await tapEngineTarget(page, "BANDS", isMobile);
   await expect(band.locator("img")).toHaveAttribute("src", /inventory-band-hanging\.webp$/);
-  const shelfBounds = (await rack.boundingBox())!;
+  const shelfBounds = (await storageEngine.boundingBox())!;
   const mountedBounds = (await band.boundingBox())!;
   expect(mountedBounds.x).toBeGreaterThan(shelfBounds.x + shelfBounds.width * .78);
   await expect(status).toContainText("Резинки на месте.");
@@ -288,20 +288,13 @@ test("четыре станции, перетаскивание снарядов
   await expect(mat.locator("img")).toHaveAttribute("src", /mat-teal\.webp$/);
   await move(["MAT_2", "MATS"]);
   await expect(mat).toHaveAttribute("data-mat", "true");
-  const rolling = mat.locator(".mat-sheet");
-  await expect(rolling).toHaveCSS("animation-name", /unroll-mat/);
+  await expect(storageEngine).toHaveAttribute("data-engine-items", /MAT_2=[^ ]*mat-unroll-teal\.webp/);
   await expect(mat).not.toHaveAttribute("data-landed", "true");
   await move(["MAT_1", "MATS"]);
   const topMat = prop(page, "MAT_1");
   await expect(topMat).toHaveAttribute("data-location", "MATS");
   await expect(topMat).not.toHaveAttribute("data-landed", "true");
-  const base = (await rolling.boundingBox())!;
-  const top = (await topMat.locator(".mat-sheet").boundingBox())!;
-  expect(top.x).toBeCloseTo(base.x, 0);
-  expect(top.y).toBeLessThan(base.y);
-  expect(top.y + top.height).toBeGreaterThan(base.y);
-  await expect(mat).toHaveCSS("z-index", "5");
-  await expect(topMat).toHaveCSS("z-index", "6");
+  await expect(storageEngine).toHaveAttribute("data-engine-items", /MAT_1=[^ ]*mat-unroll/);
   await expect(status).toContainText("Коврики лежат стопкой на нижней полке.");
 
   const pending = await looseInventory(page);
@@ -318,6 +311,17 @@ test("четыре станции, перетаскивание снарядов
   await expect(page.getByRole("heading", { name: "Выбери тренировку" })).toBeVisible();
   await expect(page.locator(".finish-next").getByRole("link")).toHaveCount(2);
   await capture(page, info, "09-finish");
+  const confidence = page.getByRole("radio", { name: "4", exact: true });
+  if (isMobile) await confidence.tap();
+  else await confidence.click();
+  await page.locator(".finish-feedback select").selectOption("gesture");
+  await expect(confidence).toHaveAttribute("aria-checked", "true");
+  const replayOrder = page.getByRole("button", { name: /Порядок.*Гантели/ });
+  if (isMobile) await replayOrder.tap();
+  else await replayOrder.click();
+  await expect(page.getByRole("heading", { name: "Гантели" })).toBeVisible();
+  await press("Маршрут");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Первый подход пройден");
   await openSchedule("Выбрать занятие Smart Start", "2628");
   await openSchedule("Выбрать время с тренером", "3076");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Первый подход пройден");

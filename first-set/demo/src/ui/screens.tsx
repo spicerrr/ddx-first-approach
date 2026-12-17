@@ -5,6 +5,7 @@ import { asset, Icon } from "./graphics";
 import { SceneButton } from "./scene-button";
 import { CheckBurst, FinishMedal } from "./celebration";
 import { CoachMessage } from "./coach-message";
+import { recordPlaytestFeedback } from "../engine/analytics";
 
 type Heading = Ref<HTMLHeadingElement>;
 export type Training = "smart-start" | "intro";
@@ -128,12 +129,16 @@ export function SceneResult({ heading, stage, next }: { heading: Heading; stage:
   );
 }
 
-export function Finish({ heading, onLink, startPoint, onExport }: {
+export function Finish({ heading, onLink, startPoint, onExport, onReplay, mistakes }: {
   heading: Heading;
   onLink: (target: Training) => void;
   startPoint: () => void;
   onExport?: () => void;
+  onReplay: (stage: StationId) => void;
+  mistakes: Record<StationId, number>;
 }) {
+  const [confidence, setConfidence] = useState<number>();
+  const [friction, setFriction] = useState("");
   return (
     <section className="finish">
       <header className="finish-hero">
@@ -148,6 +153,47 @@ export function Finish({ heading, onLink, startPoint, onExport }: {
       <section className="finish-next" aria-labelledby="finish-next-title">
         <h2 id="finish-next-title">Выбери тренировку</h2>
         <TrainingOptions titleAs="h3" onLink={onLink} />
+      </section>
+      <section className="finish-mastery" aria-labelledby="finish-mastery-title">
+        <div>
+          <p>Освоенные действия</p>
+          <h2 id="finish-mastery-title">Повтори нужный навык</h2>
+        </div>
+        <ul aria-label="Повтор станций">
+          {stations.map(({ stage, title }) => <li key={stage}>
+            <SceneButton type="button" className="finish-skill" onActivate={() => onReplay(stage)}>
+              <span><Icon name={routeSkills[stage].icon} size={17} /></span>
+              <span><strong>{routeSkills[stage].name}</strong><small>{title} · {mistakes[stage] ? `ошибок: ${mistakes[stage]}` : "без ошибок"}</small></span>
+              <Icon name="replay" size={16} />
+            </SceneButton>
+          </li>)}
+        </ul>
+      </section>
+      <section className="finish-feedback" aria-labelledby="finish-feedback-title">
+        <div>
+          <p>Анонимно · попадёт только в скачиваемый отчёт</p>
+          <h2 id="finish-feedback-title">Насколько увереннее ты ориентируешься в зале?</h2>
+        </div>
+        <div className="confidence-scale" role="radiogroup" aria-label="Уверенность после прохождения">
+          {[1, 2, 3, 4, 5].map((value) => <SceneButton key={value} type="button" className="confidence-point"
+            role="radio" aria-checked={confidence === value} onActivate={() => {
+              setConfidence(value);
+              recordPlaytestFeedback({ confidence: value });
+            }}>{value}</SceneButton>)}
+        </div>
+        <label>Что было труднее всего?
+          <select value={friction} onChange={(event) => {
+            setFriction(event.target.value);
+            recordPlaytestFeedback({ friction: event.target.value });
+          }}>
+            <option value="">Не выбрано</option>
+            <option value="none">Ничего — маршрут понятен</option>
+            <option value="target">Найти правильное место</option>
+            <option value="gesture">Понять жест или управление</option>
+            <option value="instructions">Разобраться в инструкции</option>
+            <option value="other">Другое — расскажу исследователю</option>
+          </select>
+        </label>
       </section>
       {onExport && <SceneButton type="button" className="button ghost finish-export" onActivate={onExport}>
         <Icon name="external" size={16} /> Скачать отчёт прохождения

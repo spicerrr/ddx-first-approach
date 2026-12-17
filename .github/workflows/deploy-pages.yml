@@ -39,6 +39,8 @@ jobs:
         run: npm test
       - name: Build the Pages artifact
         run: npm run build
+        env:
+          VITE_BUILD_SHA: ${{ github.sha }}
       - name: Install Chromium for browser checks
         run: npx playwright install --with-deps --only-shell chromium
       - name: Run interaction and layout checks

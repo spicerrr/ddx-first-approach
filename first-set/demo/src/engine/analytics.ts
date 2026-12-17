@@ -1,6 +1,7 @@
 import { scenarioVersion, type StationId } from "./scenario";
 import type { HintLevel } from "./hints";
 import { emitGameEvent } from "./host-bridge";
+import { buildId } from "./build";
 
 type TrainingSource = "club" | "finish";
 
@@ -18,12 +19,17 @@ export type AnalyticsRecord = AnalyticsEvent & {
 };
 
 const records: AnalyticsRecord[] = [];
+let feedback: { confidence?: number; friction?: string } = {};
 
 export function track(event: AnalyticsEvent) {
   const detail: AnalyticsRecord = { ...event, schemaVersion: "2", scenarioVersion, occurredAt: new Date().toISOString() };
   records.push(detail);
   window.dispatchEvent(new CustomEvent("first-approach-analytics", { detail }));
   emitGameEvent("analytics", { event: detail });
+}
+
+export function recordPlaytestFeedback(next: { confidence?: number; friction?: string }) {
+  feedback = { ...feedback, ...next };
 }
 
 export function analyticsReport() {
@@ -34,6 +40,7 @@ export function analyticsReport() {
     version: 1,
     exportedAt: new Date().toISOString(),
     anonymous: true,
+    buildId,
     scenarioVersion,
     summary: {
       started: Boolean(started),
@@ -42,6 +49,7 @@ export function analyticsReport() {
       hints: records.filter(({ eventType }) => eventType === "first_approach_hint_requested").length,
       demos: records.filter(({ eventType }) => eventType === "first_approach_demo_opened").length,
     },
+    feedback,
     events: records,
   };
 }

@@ -160,13 +160,13 @@ export function createPlayCanvasBenchViewer(
 
   function resetView() {
     if (props().part === "seat") {
-      target.set(.04, .52, 0);
+      target.set(.04, .62, 0);
       const offset = new Vec3(1.20, .52, 2.04);
       yaw = Math.atan2(offset.x, offset.z);
       pitch = Math.atan2(offset.y, Math.hypot(offset.x, offset.z));
       distance = offset.length();
     } else {
-      target.set(-.03, .52, 0);
+      target.set(-.03, .62, 0);
       const offset = new Vec3(-.52, 1.02, 2.45);
       yaw = Math.atan2(offset.x, offset.z);
       pitch = Math.atan2(offset.y, Math.hypot(offset.x, offset.z));
