@@ -280,7 +280,10 @@ export default function BenchView(props: Props) {
           onPointerUp={(event) => finishDrag(event, control, false)}
           onPointerCancel={(event) => finishDrag(event, control, true)}
           onLostPointerCapture={(event) => finishDrag(event, control, true)}>
-          {control === "cushion" && unlocked && <Icon name="arrow" size={15} />}
+          <span className="bench-marker-icon">
+            <Icon name={control === "latch" ? unlocked ? "unlock" : "lock" : unlocked ? "arrow" : "touch"} size={17} />
+          </span>
+          <span className="bench-marker-caption">{control === "latch" ? "Фиксатор" : props.part === "backrest" ? "Спинка" : "Сиденье"}</span>
         </button>
       ))}
     </div>

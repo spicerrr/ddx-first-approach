@@ -92,7 +92,7 @@ export function createPlayCanvasBenchViewer(
   // The bench is a versioned local asset. Retrying a missing/corrupt build file only
   // delays the accessible 2D fallback, so surface the first failure immediately.
   app.loader.disableRetry();
-  app.graphicsDevice.maxPixelRatio = Math.min(window.devicePixelRatio || 1, 1.6);
+  app.graphicsDevice.maxPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
   app.scene.exposure = 1.18;
 
   const camera = new Entity("BenchCamera", app);
