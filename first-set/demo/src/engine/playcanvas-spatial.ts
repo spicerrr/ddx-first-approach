@@ -211,6 +211,7 @@ export function createPlayCanvasSpatialRuntime(host: HTMLDivElement, callbacks: 
           reject(error ?? new Error(`Texture did not load: ${url}`));
           return;
         }
+        asset.resource.srgb = true;
         const record = { asset, texture: asset.resource };
         textures.set(url, record);
         resolve(record);
