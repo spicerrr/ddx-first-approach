@@ -10,6 +10,7 @@ import { CoachFeedback } from "./coach-message";
 import { AssistControls } from "./station-help";
 import type { InputMode } from "./input-mode";
 import type { Coach } from "./use-coach";
+import { playFeedback } from "./feedback";
 
 const BenchView = lazy(() => import("./bench-view"));
 const lastNotch = benchNotches.length - 1;
@@ -108,6 +109,7 @@ export function BenchStation({ progress, submit, inputMode, coach }: {
               <BenchView part={part} pose={pose} notch={progress.benchPositions[part]} inputMode={inputMode}
                 target={target} paused={waitingForNext || showDemo} highlightLatch={latchHint}
                 onAdjust={adjust} onManipulate={coach.act} onLockedAttempt={() => {
+                  playFeedback("error");
                   if (!complete) coach.mistake(lockedRule);
                 }} />
             </Suspense>

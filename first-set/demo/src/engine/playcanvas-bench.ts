@@ -160,13 +160,13 @@ export function createPlayCanvasBenchViewer(
 
   function resetView() {
     if (props().part === "seat") {
-      target.set(.04, .40, 0);
+      target.set(.04, .52, 0);
       const offset = new Vec3(1.20, .52, 2.04);
       yaw = Math.atan2(offset.x, offset.z);
       pitch = Math.atan2(offset.y, Math.hypot(offset.x, offset.z));
       distance = offset.length();
     } else {
-      target.set(-.03, .40, 0);
+      target.set(-.03, .52, 0);
       const offset = new Vec3(-.52, 1.02, 2.45);
       yaw = Math.atan2(offset.x, offset.z);
       pitch = Math.atan2(offset.y, Math.hypot(offset.x, offset.z));
@@ -180,7 +180,7 @@ export function createPlayCanvasBenchViewer(
     width = Math.max(1, host.clientWidth);
     height = Math.max(1, host.clientHeight);
     const aspect = width / height;
-    const viewWidth = Math.max(1.65, aspect * 1.04);
+    const viewWidth = Math.max(1.47, aspect * .92);
     baseOrtho = viewWidth / aspect / 2;
     app.resizeCanvas(width, height);
     applyCamera();

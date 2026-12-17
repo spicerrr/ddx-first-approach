@@ -8,6 +8,7 @@ export type Phase = "ready" | "playing" | "lesson" | "complete";
 export type Progress = {
   phase: Phase;
   stageIndex: number;
+  orientationComplete: boolean;
   inventoryInitial: Readonly<Record<string, string>>;
   placements: Record<"DUMBBELLS" | "INVENTORY", Record<string, string>>;
   barbell: BarbellAssembly;
@@ -16,6 +17,7 @@ export type Progress = {
 };
 
 export type Action =
+  | { kind: "orient"; zone: "DUMBBELLS" | "BARBELL" | "BENCH" | "INVENTORY" }
   | { kind: "place"; stage: "DUMBBELLS" | "INVENTORY"; item: string; destination: string }
   | { kind: "reset-barbell" }
   | { kind: "move-barbell"; item: string; destination: BarbellDestination }
@@ -35,6 +37,7 @@ export function newProgress(): Progress {
   return {
     phase: "ready",
     stageIndex: 0,
+    orientationComplete: false,
     inventoryInitial: {},
     placements: { DUMBBELLS: {}, INVENTORY: {} },
     barbell: newAssembly(),
@@ -45,6 +48,7 @@ export function newProgress(): Progress {
 
 export function start(progress: Progress, rng = Math.random): Progress {
   if (progress.phase !== "ready") return progress;
+  if (progress.stageIndex === 0 && !progress.orientationComplete) return progress;
   return {
     ...progress,
     phase: "playing",
@@ -59,8 +63,8 @@ export function completedStationCount(progress: Progress) {
 
 export function restoreProgress(completed: number): Progress {
   const progress = newProgress();
-  if (completed >= stations.length) return { ...progress, stageIndex: lastStation, phase: "complete" };
-  return { ...progress, stageIndex: completed };
+  if (completed >= stations.length) return { ...progress, orientationComplete: true, stageIndex: lastStation, phase: "complete" };
+  return { ...progress, orientationComplete: completed > 0, stageIndex: completed };
 }
 
 export function stationProgress(progress: Progress, station: Station) {
@@ -99,6 +103,20 @@ export function submit(progress: Progress, action: Action): Result {
   const reject = (message: string, issue?: BarbellIssue): Result => ({ progress, accepted: false, message, issue });
   const accept = (next: Progress, message: string): Result => ({ progress: next, accepted: true, message });
   const station = stations[progress.stageIndex];
+  if (action.kind === "orient") {
+    if (progress.phase !== "ready" || progress.stageIndex !== 0 || progress.orientationComplete) {
+      return reject("Продолжи маршрут с открытой станции.");
+    }
+    if (action.zone !== "DUMBBELLS") {
+      const clues = {
+        BARBELL: "Это силовая платформа. Ищи стойку с парными гантелями ближе ко входу.",
+        BENCH: "Это зона скамьи. Сначала найди стойку с одинаковыми гантелями.",
+        INVENTORY: "Это зона хранения. Стойка с гантелями находится в нижней части зала.",
+      } as const;
+      return reject(clues[action.zone]);
+    }
+    return accept({ ...progress, orientationComplete: true }, "Гантельный ряд найден. Теперь восстанови порядок на стойке.");
+  }
   const benchPractice = progress.phase === "lesson" && station.stage === "BENCH"
     && (action.kind === "bench-adjustment" || action.kind === "finish-bench");
   if (progress.phase !== "playing" && !benchPractice) return reject("Продолжи прохождение со своего экрана.");

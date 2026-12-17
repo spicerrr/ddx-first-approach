@@ -7,7 +7,8 @@ test("standalone-вход открывает тот же игровой марш
   await expect(page.locator(".app")).toHaveAttribute("data-view", "intro");
   await activate(page, "Открыть маршрут", isMobile);
   await expect(page.getByRole("heading", { name: "Маршрут" })).toBeVisible();
-  await activate(page, "Начать", isMobile);
+  await activate(page, "Зона: Гантели", isMobile);
+  await activate(page, "Начать станцию", isMobile);
   await expect(page.locator(".app")).toHaveAttribute("data-station", "DUMBBELLS");
 });
 

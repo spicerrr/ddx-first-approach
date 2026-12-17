@@ -6,7 +6,7 @@ import {
   type BenchControl,
   type BenchPose,
 } from "../engine/playcanvas-bench";
-import { Icon } from "./graphics";
+import { asset, Icon } from "./graphics";
 import type { InputMode } from "./input-mode";
 
 export type { BenchClip, BenchPose } from "../engine/playcanvas-bench";
@@ -255,6 +255,7 @@ export default function BenchView(props: Props) {
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget) && manipulation.current.keyboard) relock(false);
       }}>
+      <img className="bench-environment" src={asset("station-barbell-backdrop")} alt="" aria-hidden="true" />
       <div className="bench-canvas" ref={surface} hidden={status === "failed"} />
       {status === "loading" && <p className="bench-status" role="status">Загружается 3D-модель…</p>}
       {status === "failed" && <>

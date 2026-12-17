@@ -51,7 +51,7 @@ type Retreat = Drag & { dx: number; dy: number };
 type Landing = { from: Point; destination: string };
 
 function InteractionField({ name, props, targets, onDrop, onPick, tapToPlace = false, highlight, guideItem,
-  verified, prompt, footer, children }: {
+  verified, prompt, footer, backdrop, children }: {
   name: string;
   props: readonly Prop[];
   targets: readonly Target[];
@@ -63,6 +63,7 @@ function InteractionField({ name, props, targets, onDrop, onPick, tapToPlace = f
   verified?: boolean;
   prompt?: string;
   footer?: ReactNode;
+  backdrop?: string;
   children: ReactNode;
 }) {
   const field = useRef<HTMLDivElement>(null);
@@ -104,6 +105,7 @@ function InteractionField({ name, props, targets, onDrop, onPick, tapToPlace = f
       if (result.progress.phase === "playing" && target !== floorId) playFeedback(prop.cue, prop.pulse);
     } else {
       setReturned(prop.id);
+      playFeedback("error");
     }
     return result;
   }
@@ -112,6 +114,7 @@ function InteractionField({ name, props, targets, onDrop, onPick, tapToPlace = f
     if (prop.stationary || !event.isPrimary || event.button !== 0 || start.current) return;
     const picked = props.find((item) => item.id === prop.outermostId) ?? prop;
     onPick?.(picked.id);
+    playFeedback("grab", 4);
     setReturned(undefined);
     setRetreat(null);
     const rect = event.currentTarget.getBoundingClientRect();
@@ -167,7 +170,10 @@ function InteractionField({ name, props, targets, onDrop, onPick, tapToPlace = f
   }
 
   function select(prop: Prop, usingKeyboard: boolean) {
-    if (usingKeyboard) onPick?.(prop.id);
+    if (usingKeyboard) {
+      onPick?.(prop.id);
+      playFeedback("grab", 4);
+    }
     setSelected({ prop, keyboard: usingKeyboard });
     if (usingKeyboard) {
       field.current?.querySelector<HTMLElement>("[data-scene-target]")?.focus({ preventScroll: true });
@@ -199,6 +205,7 @@ function InteractionField({ name, props, targets, onDrop, onPick, tapToPlace = f
       onKeyDown={(event) => {
         if (event.key === "Escape") cancelSelection();
       }}>
+      {backdrop && <img className="scene-environment" src={backdrop} alt="" aria-hidden="true" draggable={false} />}
       {children}
       {guide && guidedProp && <PlacementGuide from={guidedProp} to={guide} />}
       {props.map((prop) => {
@@ -375,6 +382,7 @@ function DumbbellScene({ station, progress, submit, coach }: SpatialProps) {
           item: asset("dumbbell-floor-" + hintItem.weightKg), destination: asset("dumbbell-rack-empty"),
         }} />} />
       <InteractionField name="gym-floor" props={props} targets={rackDropTargets} highlight={coach.line?.highlight} onDrop={place}
+        backdrop={asset("station-dumbbells-backdrop")}
         guideItem={hintItem?.id} prompt="Перетащи гантель на свободное место."
         onPick={(item) => { setPicked(item); coach.act(); }} tapToPlace>
         <span className="gym-rack-shadow" aria-hidden="true" />
@@ -545,6 +553,7 @@ function BarbellScene({ progress, submit, coach }: Props & { coach: Coach }) {
         <p>Цель <strong>{barbell.targetKg} кг</strong></p>
       </div>
       <InteractionField key={resetCount} name="barbell-table" props={verified ? props.filter((prop) => prop.location !== floorId) : props}
+        backdrop={asset("station-barbell-backdrop")}
         targets={verified ? [] : barbellTargets} verified={verified} prompt={prompt}
         onPick={coach.act}
         onDrop={(prop, destination) => apply({ kind: "move-barbell", item: prop.id, destination: destination as BarbellDestination })}>
@@ -715,6 +724,7 @@ function InventoryScene({ station, progress, submit, coach }: SpatialProps) {
           item: inventoryAsset(hintItem), destination: asset(hintItem.weightKg ? "inventory-plate-rack" : "inventory-storage-rack"),
         }} />} />
       <InteractionField name="storage-floor" props={props} targets={zones} highlight={guidedItem?.targetId}
+        backdrop={asset("station-inventory-backdrop")}
         guideItem={guidedItem?.id} tapToPlace onDrop={place} onPick={(item) => { setPicked(item); coach.act(); }}
         footer={<div className="inventory-progress" aria-live="polite">
           <InventoryMeter icon="disc" label="Диски" remaining={remaining.plates} />

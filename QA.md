@@ -11,15 +11,15 @@
 | Проверка | Результат | Доказательство |
 | --- | --- | --- |
 | `npm test` | PASS, 14/14 | Vitest 5.1.2: 3 test files |
-| `npm run build` | PASS | Initial JS 280.83 kB, 88.05 kB gzip; lazy PlayCanvas chunk 1,233.70 kB, 325.37 kB gzip |
-| `python3 scripts/verify_docs.py` | PASS | Scenario 2.0, события и traceability |
+| `npm run build` | PASS | Initial JS 282.57 kB, 88.59 kB gzip; lazy route map 1.28 kB, 0.74 kB gzip; lazy PlayCanvas chunk 1,233.82 kB, 325.43 kB gzip |
+| `python3 first-set/sa/scripts/verify_docs.py` | PASS | Scenario 2.0, события и traceability |
 | `CI=1 npm run test:e2e` | PASS, 29; SKIP, 2 expected | Desktop + touch, 31 сценарий, два неприменимых touch-сценария |
 | `npm audit` | PASS, 0 vulnerabilities | Vitest обновлён с 3.2.7 до 5.1.2 |
 | PPTX validation | PASS | 11 слайдов, 16:9, Arial, speaker notes, повторный импорт и render всех страниц |
 
 ## Покрытие E2E
 
-- Основной маршрут через четыре станции, ошибки и подсказки.
+- Пространственная ориентация на карте и основной маршрут через четыре станции, ошибки и подсказки.
 - Mouse, touch и keyboard; reduced motion.
 - Persistence при возврате и reload; миграция legacy completed count.
 - Standalone `/game/` и embedded-вход; host pause/resume.
@@ -38,6 +38,7 @@
 | QA-005 | P1 | Пять автоматических retry задерживали fallback при отказе GLB | Retry отключён для versioned local GLB, добавлен timeout и диагностика | Закрыт |
 | QA-006 | P1 | Пустой v2 checkpoint мог скрыть legacy progress | Сохранение начинается только в route/play/finish | Закрыт |
 | QA-007 | P2 | Cold load PlayCanvas при четырёх GPU browser workers иногда превышал 5 s | E2E использует CI-параллелизм 2 и контракт ожидания 15 s | Закрыт |
+| QA-008 | P1 | Второй WebGL-контекст декоративных маяков карты мог завершить renderer при параллельном lifecycle | Карта оставлена интерактивной DOM-сценой; PlayCanvas создаётся только для механики 3D-скамьи | Закрыт |
 
 ## Оставшаяся ручная приёмка
 

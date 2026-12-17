@@ -1,11 +1,14 @@
-export type Cue = "dumbbell" | "plate" | "collar" | "bench" | "storage" | "complete";
+export type Cue = "grab" | "dumbbell" | "plate" | "collar" | "bench" | "storage" | "route" | "error" | "complete";
 
 const cues = {
+  grab: { hz: 310, end: 235, noise: .014, cutoff: 1250, length: .055 },
   dumbbell: { hz: 84, end: 49, noise: .036, cutoff: 530, length: .14 },
   plate: { hz: 186, end: 78, noise: .045, cutoff: 1000, length: .17 },
   collar: { hz: 612, end: 470, noise: .05, cutoff: 2450, length: .07 },
   bench: { hz: 265, end: 130, noise: .052, cutoff: 1550, length: .095 },
   storage: { hz: 142, end: 92, noise: .027, cutoff: 710, length: .09 },
+  route: { hz: 420, end: 610, noise: .018, cutoff: 1800, length: .12 },
+  error: { hz: 132, end: 92, noise: .024, cutoff: 620, length: .11 },
 } as const;
 
 let audio: AudioContext | undefined;
@@ -41,7 +44,7 @@ function tone(context: AudioContext, start: number, length: number, hz: number, 
 }
 
 export function playFeedback(cue: Cue, vibration?: number | number[]) {
-  navigator.vibrate?.(vibration ?? (cue === "complete" ? [38, 24, 46] : 8));
+  navigator.vibrate?.(vibration ?? (cue === "complete" ? [38, 24, 46] : cue === "error" ? [18, 24, 12] : 8));
   if (!audible || !audio || audio.state !== "running") return;
   const start = audio.currentTime;
   if (cue === "complete") {

@@ -13,6 +13,7 @@ export default defineConfig({
   use: {
     baseURL: remote ?? local,
     trace: "retain-on-failure",
+    screenshot: "only-on-failure",
     viewport: { width: 1440, height: 900 },
     launchOptions: executablePath ? { executablePath } : undefined,
   },

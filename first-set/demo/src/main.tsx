@@ -127,6 +127,11 @@ function App() {
     }
   }, [focusView, session.stageIndex, sceneResult, station.stage]);
 
+  useEffect(() => {
+    if (view !== "route") return;
+    screen.current?.scrollTo({ top: 0, behavior: "instant" });
+  }, [view, session.orientationComplete]);
+
   function home() {
     if (complete) rememberCompleted(0);
     clearProgress();
@@ -173,7 +178,9 @@ function App() {
 
   function enterStation() {
     if (session.phase === "ready") {
-      setSession(start(session));
+      const opened = start(session);
+      if (opened === session) return;
+      setSession(opened);
       if (session.stageIndex === 0) track({ eventType: "first_approach_started" });
       track({ eventType: "first_approach_stage_started", stage: station.stage });
       emitGameEvent("started", { stage: station.stage, stageIndex: session.stageIndex });
@@ -201,12 +208,13 @@ function App() {
           emitGameEvent("completed", { completedStations: stations.length });
         }
         playFeedback("complete");
-      } else if (input.kind === "bench-adjustment") playFeedback("bench");
+      } else if (input.kind === "orient") playFeedback("route");
+      else if (input.kind === "bench-adjustment") playFeedback("bench");
       if (input.kind === "finish-bench") {
         coach.reset();
         setView("route");
       }
-    }
+    } else if (input.kind === "orient") playFeedback("error");
     return result;
   }
 
@@ -231,16 +239,16 @@ function App() {
           data-host-paused={hostPaused || undefined}
           onKeyDownCapture={(event) => {
             if (!event.altKey && !event.metaKey && !event.ctrlKey) setInputMode("keyboard");
-            if (stationScreen && !event.repeat) unlockAudio();
+            if ((stationScreen || view === "route") && !event.repeat) unlockAudio();
           }}
           onTouchStartCapture={() => {
             setInputMode("touch");
-            if (stationScreen) unlockAudio();
+            if (stationScreen || view === "route") unlockAudio();
           }}
           onPointerDownCapture={(event) => {
             if (event.pointerType === "touch" || event.pointerType === "pen") setInputMode("touch");
             if (event.pointerType === "mouse") setInputMode("mouse");
-            if (stationScreen) unlockAudio();
+            if (stationScreen || view === "route") unlockAudio();
           }}>
           {clubTab ? <ClubHeader home={home} /> : stationScreen ? (
             <header className="scene-header shell">
@@ -274,7 +282,8 @@ function App() {
             {view === "calendar" && <ClubCalendar heading={heading} training={openTraining} />}
             {view === "action" && <ClubAction heading={heading} />}
             {view === "intro" && <StandaloneIntro heading={heading} start={() => setView("route")} />}
-            {view === "route" && <Route heading={heading} progress={session} begin={enterStation} />}
+            {view === "route" && <Route heading={heading} progress={session}
+              orient={(zone) => action({ kind: "orient", zone })} begin={enterStation} />}
             {view === "training" && <TrainingInfo heading={heading} active={training.target}
               back={() => setView(training.from)} onLink={(target) => trainingLink("club", target)} />}
 

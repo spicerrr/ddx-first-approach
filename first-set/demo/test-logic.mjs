@@ -4,6 +4,7 @@ import { barbellLayout } from "./src/engine/barbell";
 import { floorId, rackRows, rackTargets, stations } from "./src/engine/scenario";
 
 const fixedLayout = () => .99;
+const orient = (zone) => ({ kind: "orient", zone });
 const place = (stage, item, destination) => ({ kind: "place", stage, item, destination });
 const dumbbell = (item, target) => place("DUMBBELLS", item, target);
 const move = (item, destination) => ({ kind: "move-barbell", item, destination });
@@ -51,7 +52,7 @@ function reject(progress, action, explanation) {
 }
 
 function atStation(index) {
-  let progress = start(newProgress(), fixedLayout);
+  let progress = start(accept(newProgress(), orient("DUMBBELLS")), fixedLayout);
   for (let i = 0; i < index; i++) progress = start(nextStation(actions[i].reduce(accept, progress)), fixedLayout);
   return progress;
 }
@@ -83,12 +84,20 @@ describe("Один игровой маршрут", () => {
     const older = actions[1].reduce(accept, atStation(1));
     expect(older.phase).toBe("lesson");
     const fresh = newProgress();
+    expect(fresh.orientationComplete).toBe(false);
     expect(fresh.placements).toEqual({ DUMBBELLS: {}, INVENTORY: {} });
     expect(barbellLayout(fresh.barbell)).toMatchObject({ totalKg: 20, leftKg: 0, rightKg: 0, collarCount: 0 });
     expect(fresh.barbell.disks).toEqual({ LEFT: [], RIGHT: [] });
     expect(fresh.inventoryInitial).toEqual({});
     reject(fresh, actions[0][0]);
-    const opened = start(fresh);
+    expect(start(fresh)).toBe(fresh);
+    reject(fresh, orient("BARBELL"), "силовая платформа");
+    reject(fresh, orient("BENCH"), "зона скамьи");
+    reject(fresh, orient("INVENTORY"), "нижней части зала");
+    const oriented = accept(fresh, orient("DUMBBELLS"));
+    expect(oriented.orientationComplete).toBe(true);
+    const opened = start(oriented);
+    expect(opened.phase).toBe("playing");
     expect(start(opened)).toBe(opened);
   });
 

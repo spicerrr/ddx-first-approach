@@ -16,21 +16,15 @@ for (const width of [320, 375, 402, 430, 768, 1440]) {
     }
     await openRoute(page);
     await noOverflow(page);
-    const route = page.getByRole("list", { name: "Станции" });
-    await expect(route).toHaveCSS("list-style-type", "none");
-    await expect(route.getByRole("listitem")).toHaveCount(4);
-    await expect(route.getByRole("listitem").first()).toHaveCSS("display", "grid");
-    const hero = route.locator('[data-progress="current"] .route-art img');
-    await expect(hero).toBeVisible();
-    expect((await hero.boundingBox())!.width).toBeGreaterThan(75);
+    const route = page.locator(".route-map");
+    await expect(route).toBeVisible();
+    await expect(route.locator(".route-map-poster")).toHaveAttribute("src", /gym-route-map-v2\.webp$/);
+    await expect(route.locator(".route-hotspot")).toHaveCount(4);
     await expect(route.locator('[data-progress="locked"]')).toHaveCount(3);
-    expect(await route.locator("li").evaluateAll((cards) => cards.every((card) => {
-      const body = card.getBoundingClientRect();
-      const image = card.querySelector("img")!.getBoundingClientRect();
-      return image.top >= body.top && image.bottom <= body.bottom;
-    }))).toBe(true);
-    await expect(button(page, "Начать")).toBeInViewport();
-    await button(page, "Начать").click();
+    await expect(button(page, "Найди зону гантелей")).toBeDisabled();
+    await button(page, "Зона: Гантели").click();
+    await expect(button(page, "Начать станцию")).toBeInViewport();
+    await button(page, "Начать станцию").click();
     for (const [index, name] of ["dumbbells", "barbell", "bench", "inventory"].entries()) {
       await noOverflow(page);
       const coach = page.locator(".coach-message");

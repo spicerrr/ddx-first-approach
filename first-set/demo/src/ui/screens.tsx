@@ -1,6 +1,6 @@
-import type { Ref } from "react";
+import { lazy, Suspense, useState, type Ref } from "react";
 import { barbell, stationDetails, stations, type StationId } from "../engine/scenario";
-import { completedStationCount, type Progress } from "../engine/game";
+import { completedStationCount, type Progress, type Result } from "../engine/game";
 import { asset, Icon } from "./graphics";
 import { SceneButton } from "./scene-button";
 import { CheckBurst, FinishMedal } from "./celebration";
@@ -9,12 +9,14 @@ import { CoachMessage } from "./coach-message";
 type Heading = Ref<HTMLHeadingElement>;
 export type Training = "smart-start" | "intro";
 
-const stationArt = {
-  DUMBBELLS: "nav-rack",
-  BARBELL: "nav-barbell",
-  BENCH: "nav-bench",
-  INVENTORY: "nav-storage",
-} satisfies Record<StationId, string>;
+const RouteMap = lazy(() => import("./route-map"));
+
+const routeSkills = {
+  DUMBBELLS: { name: "Порядок", icon: "gym" },
+  BARBELL: { name: "Баланс", icon: "balance" },
+  BENCH: { name: "Настройка", icon: "bench" },
+  INVENTORY: { name: "Пространство", icon: "storage" },
+} as const;
 
 export function StandaloneIntro({ heading, start }: { heading: Heading; start: () => void }) {
   return (
@@ -43,8 +45,23 @@ export function StandaloneIntro({ heading, start }: { heading: Heading; start: (
   );
 }
 
-export function Route({ heading, progress, begin }: { heading: Heading; progress: Progress; begin: () => void }) {
+export function Route({ heading, progress, orient, begin }: {
+  heading: Heading;
+  progress: Progress;
+  orient: (zone: StationId) => Result;
+  begin: () => void;
+}) {
   const done = completedStationCount(progress);
+  const [feedback, setFeedback] = useState("");
+  const needsOrientation = done === 0 && !progress.orientationComplete;
+  const selectZone = (zone: StationId) => {
+    if (needsOrientation) {
+      const result = orient(zone);
+      setFeedback(result.message);
+      return;
+    }
+    if (stations[done]?.stage === zone) begin();
+  };
   return (
     <section className="route">
       <div className="game-heading">
@@ -56,27 +73,26 @@ export function Route({ heading, progress, begin }: { heading: Heading; progress
           <span><strong>{done}</strong> / {stations.length}</span>
         </div>
       </div>
-      <CoachMessage>{done === 0 ? "Здесь четыре короткие станции. Начнём с гантелей."
-        : `Следующая станция — ${stations[done].title.toLowerCase()}.`}</CoachMessage>
-      <ol className="route-stations" role="list" aria-label="Станции">
-        {stations.map(({ stage, title }, index) => {
-          const completed = index < done;
-          const current = index === done;
-          return <li key={stage} aria-current={current ? "step" : undefined}
-            data-progress={completed ? "done" : current ? "current" : "locked"}>
-            <span className="route-number">{completed ? <><Icon name="check" size={16} /><span className="sr-only">Пройдено</span></> : index + 1}</span>
-            <div className="route-copy"><strong>{title}</strong>
-              <span>{stationDetails[stage].purpose}</span>
-            </div>
-            <div className="route-art">
-              <img className="route-prop" src={asset(stationArt[stage])} alt="" />
-            </div>
-            {!completed && !current && <span className="route-lock" aria-label="Откроется после предыдущего задания"><Icon name="lock" size={14} /></span>}
+      <CoachMessage tone={feedback && !progress.orientationComplete ? "hint" : progress.orientationComplete && done === 0 ? "success" : "task"}>
+        {feedback || (needsOrientation ? "Осмотрись на карте и найди стойку с парными гантелями."
+          : done === 0 ? "Маршрут найден. Начнём с порядка на стойке."
+            : `Следующая станция — ${stations[done].title.toLowerCase()}.`)}
+      </CoachMessage>
+      <Suspense fallback={<div className="route-map route-map-loading" aria-label="Карта зала" />}>
+        <RouteMap progress={progress} onSelect={selectZone} />
+      </Suspense>
+      <ol className="route-skills" aria-label="Навыки маршрута">
+        {stations.map(({ stage }, index) => {
+          const state = index < done ? "done" : index === done ? "current" : "locked";
+          return <li key={stage} data-progress={state}>
+            <span>{state === "done" ? <Icon name="check" size={14} />
+              : <Icon name={routeSkills[stage].icon} size={15} />}</span>
+            <small>{routeSkills[stage].name}</small>
           </li>;
         })}
       </ol>
-      <SceneButton type="button" className="button primary" onActivate={begin}>
-        {done === 0 && progress.phase === "ready" ? "Начать" : "К станции"} <Icon name="arrow" />
+      <SceneButton type="button" className="button primary" onActivate={begin} disabled={needsOrientation}>
+        {needsOrientation ? "Найди зону гантелей" : done === 0 && progress.phase === "ready" ? "Начать станцию" : "К станции"} <Icon name="arrow" />
       </SceneButton>
     </section>
   );

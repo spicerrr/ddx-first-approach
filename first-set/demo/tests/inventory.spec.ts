@@ -49,7 +49,7 @@ test("раскладка инвентаря и прогресс сохраняю
   const updated = await placements(page);
 
   await press("Маршрут");
-  await expect(page.locator('.route-stations [aria-current="step"]')).toContainText("Инвентарь");
+  await expect(page.locator('.route-hotspot[aria-current="step"]')).toHaveAccessibleName("Зона: Инвентарь");
   await press("К станции");
   await expect(score).toHaveText("Осталось 7");
   expect(await placements(page)).toEqual(updated);

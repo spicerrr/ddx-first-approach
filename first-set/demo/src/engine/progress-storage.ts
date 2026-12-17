@@ -34,13 +34,17 @@ function isProgress(value: unknown): value is Progress {
     && Boolean(progress.inventoryInitial && typeof progress.inventoryInitial === "object");
 }
 
+function normalizeProgress(progress: Progress) {
+  return { ...progress, orientationComplete: Boolean(progress.orientationComplete || progress.stageIndex > 0 || progress.phase !== "ready") };
+}
+
 export function readProgress() {
   try {
     const saved = JSON.parse(localStorage.getItem(progressKey) ?? "null") as {
       version?: number; scenarioVersion?: string; progress?: unknown;
     } | null;
     return saved?.version === 2 && saved.scenarioVersion === scenarioVersion && isProgress(saved.progress)
-      ? saved.progress : undefined;
+      ? normalizeProgress(saved.progress) : undefined;
   } catch {
     return undefined;
   }

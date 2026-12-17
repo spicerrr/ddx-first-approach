@@ -36,7 +36,8 @@ export async function openRoute(page: Page, touch = false) {
 
 export async function begin(page: Page, touch = false) {
   await openRoute(page, touch);
-  await activate(page, "Начать", touch);
+  await activate(page, "Зона: Гантели", touch);
+  await activate(page, "Начать станцию", touch);
 }
 
 export async function enterInventory(page: Page, touch = false, rng?: number) {
