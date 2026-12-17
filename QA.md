@@ -3,26 +3,45 @@
 ## Окружение
 
 - macOS arm64; Node 26.5.1; npm 12.0.2; Python 3.12.6.
-- Браузерные desktop-результаты не экстраполируются на реальные iOS/Android без проверки устройств.
+- Production preview проверен Chromium for Testing через Playwright.
+- Desktop/touch эмуляция не заменяет приёмку на реальных iOS и Android. Это остаётся условием пилота.
 
-## Baseline, 16.12.2026
+## Релизный результат, 17.12.2026
 
 | Проверка | Результат | Доказательство |
 | --- | --- | --- |
-| `npm test` | PASS, 14/14 | Vitest: logic 9, inventory 4, hints 1 |
-| `npm run build` | PASS | Vite; initial JS 275.03 kB, Three/bench chunk 672.78 kB; gzip 86.36/170.21 kB |
-| `verify_docs.py` | PASS | Scenario 2.0, 10 events, links and traceability |
-| `npm run test:e2e` | BLOCKED | Chromium headless shell отсутствовал; установка запущена |
+| `npm test` | PASS, 14/14 | Vitest 5.1.2: 3 test files |
+| `npm run build` | PASS | Initial JS 280.83 kB, 88.05 kB gzip; lazy PlayCanvas chunk 1,233.70 kB, 325.37 kB gzip |
+| `python3 scripts/verify_docs.py` | PASS | Scenario 2.0, события и traceability |
+| `CI=1 npm run test:e2e` | PASS, 29; SKIP, 2 expected | Desktop + touch, 31 сценарий, два неприменимых touch-сценария |
+| `npm audit` | PASS, 0 vulnerabilities | Vitest обновлён с 3.2.7 до 5.1.2 |
+| PPTX validation | PASS | 11 слайдов, 16:9, Arial, speaker notes, повторный импорт и render всех страниц |
+
+## Покрытие E2E
+
+- Основной маршрут через четыре станции, ошибки и подсказки.
+- Mouse, touch и keyboard; reduced motion.
+- Persistence при возврате и reload; миграция legacy completed count.
+- Standalone `/game/` и embedded-вход; host pause/resume.
+- Отказ lazy game chunk и отказ GLB с рабочим 2D-fallback.
+- Ширины 320, 375, 402, 430, 768 и 1440 px.
+- Финальный выбор тренировки и экспорт текущей попытки.
 
 ## Реестр дефектов
 
-| ID | Приоритет | Шаги | Ожидается | Фактически | Статус |
-| --- | --- | --- | --- | --- | --- |
-| QA-001 | P1 | Запустить E2E в чистом окружении | Браузер устанавливается документированной командой, 25 тестов выполняются | Browser executable отсутствует до `npx playwright install --only-shell chromium` | Исправляется окружением |
-| QA-002 | P1 | `gh auth status` | Доступны push/PR/Release | Просроченный токен пользователя `spicerrr` | Внешний блокер |
-| QA-003 | P2 | Собрать baseline | Нет chunk > 500 kB | Three.js bench chunk 672.78 kB | Открыт; миграция на lazy PlayCanvas и повторное измерение |
+| ID | Приоритет | Наблюдение | Решение | Статус |
+| --- | --- | --- | --- | --- |
+| QA-001 | P1 | Локальный кэш exact headless shell Playwright был неполным | Прогон выполнен совместимым Chrome for Testing; CI ставит Chromium документированной командой | Закрыт для релиза, среда CI проверяется после push |
+| QA-002 | P1 | `gh` видит просроченный токен пользователя `spicerrr` | Требуется `gh auth login -h github.com` от владельца | Внешний блокер |
+| QA-003 | P2 | Engine chunk больше 500 kB | PlayCanvas вынесен в lazy chunk и не грузится на главной | Принят с контролем initial bundle |
+| QA-004 | P1 | gltfpack оставил authored clip name в `asset.resource.name` | Animation lookup переведён на `resource.name` | Закрыт |
+| QA-005 | P1 | Пять автоматических retry задерживали fallback при отказе GLB | Retry отключён для versioned local GLB, добавлен timeout и диагностика | Закрыт |
+| QA-006 | P1 | Пустой v2 checkpoint мог скрыть legacy progress | Сохранение начинается только в route/play/finish | Закрыт |
+| QA-007 | P2 | Cold load PlayCanvas при четырёх GPU browser workers иногда превышал 5 s | E2E использует CI-параллелизм 2 и контракт ожидания 15 s | Закрыт |
 
-## Финальная матрица
+## Оставшаяся ручная приёмка
 
-После реализации проверить: основной путь; ошибки размещения; отмену drag; повторные клики; blur; загрузочную ошибку; persistence/reload/reset; mouse/touch/keyboard; 320/375/402/430/768/1440 px; reduced motion; mute; standalone/embedded; прямой `/game/`; повторную инициализацию PlayCanvas; console/network errors; GitHub Pages paths.
-
+1. Проверить iPhone Safari и Android Chrome на реальных устройствах.
+2. Провести playtest на 5–10 участниках по `docs/PLAYTEST.md`.
+3. После push проверить GitHub Pages paths, CI artifacts и публичный `/game/`.
+4. Не трактовать клик CTA как запись или посещение без продуктовой аналитики DDX.

@@ -1,6 +1,6 @@
 # Первый подход
 
-**[Открыть прототип](https://spicerrr.github.io/ddx-first-approach/)**
+**[Открыть текущий интеграционный прототип](https://spicerrr.github.io/ddx-first-approach/)** · Целевой standalone после merge: `https://spicerrr.github.io/ddx-first-approach/game/`
 
 DDX Fitness помогает новым участникам освоиться в зале через ознакомительные тренировки и Smart Start. «Первый подход» проверяет гипотезу о другой части первого визита. Новичку может быть сложно самостоятельно разобраться со свободными весами, регулируемой скамьёй и хранением инвентаря. Масштаб этого барьера требует проверки на клиентах DDX. [Smart Start](https://www.ddxfitness.ru/smart-start/) · [Ознакомительная тренировка](https://www.ddxfitness.ru/group-training/3076/)
 
@@ -15,9 +15,9 @@ DDX Fitness помогает новым участникам освоиться 
 | Скамья | Подстраивает спинку и сиденье под контуры на модели |
 | Инвентарь | Убирает восемь предметов, оставшихся на полу. Пять из тринадцати предметов уже на местах |
 
-[Бизнес-анализ](first-set/ba/README.md) и [системный анализ](first-set/sa/README.md) описывают проектное предложение и условия его проверки. [Контракт сценария](first-set/sa/contracts/scenario-v2.sample.json) задаёт правила, которые исполняет браузерный прототип. [Схема аналитики](first-set/sa/contracts/events.schema.json) описывает события интерфейса.
+[Концепт](docs/PRODUCT-CONCEPT.md), [CJM](docs/CJM.md), [бизнес-анализ](first-set/ba/README.md) и [системный анализ](first-set/sa/README.md) описывают предложение и условия проверки. [ADR](docs/ADR-001-game-engine.md) фиксирует выбор движка, [playtest kit](docs/PLAYTEST.md) — протокол без вымышленных результатов, [материалы защиты](docs/DEFENSE.md) — питч и demo script. [Контракт сценария](first-set/sa/contracts/scenario-v2.sample.json) задаёт игровые правила. Редактируемые артефакты: [Figma Design/Prototype](https://www.figma.com/design/bAr48HsaTbmuNRJ9mk9HiB) и [презентация защиты](docs/presentation/output/DDX-First-Approach-Defense-v4.pptx).
 
-React, TypeScript, Three.js и Vite используются в веб-прототипе для демонстрации механик на GitHub Pages. Выбор стека мобильной реализации остаётся за командой DDX.
+React и Vite образуют продуктовую оболочку; PlayCanvas 2.24.4 исполняет GLB-сцену, animation layers, camera/input и lifecycle; чистый TypeScript-домен проверяет правила. Один билд поддерживает embedded и standalone, а versioned host contract не предполагает конкретный внутренний стек DDX.
 
 ## Запуск
 
@@ -28,6 +28,8 @@ cd first-set/demo
 npm ci
 npm run dev
 ```
+
+Локально embedded доступен по `/`, standalone — по `/game/`. Production build создаёт оба entry point.
 
 [Управление, сборка и проверки](first-set/demo/README.md).
 
